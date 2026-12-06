@@ -15,6 +15,7 @@ def register_routes(app, admin_required):
     for view in (display_two, display_two_next, display_one):
         app.add_url_rule(f"/{view.__name__}", view_func=admin_required(view))
     app.add_url_rule("/auktion", view_func=sales_required(auction), methods=["GET", "POST"])
+    app.add_url_rule("/loppis/senast-salda", view_func=sales_required(recent_flea_sales_view))
     app.add_url_rule("/loppis", view_func=sales_required(flea_market), methods=["GET", "POST"])
     app.add_url_rule(
         "/posts/<int:post_id>/mark-unsold",
@@ -116,7 +117,30 @@ def flea_market():
                     flash(f"Post {post_id} kunde inte registreras som såld.")
 
     sold_statistic = get_sold_statistic()
-    return render_template('flea_market.html', sold_statistic=sold_statistic)
+    return render_template(
+        'flea_market.html', sold_statistic=sold_statistic, recent_sales=get_recent_flea_sales()
+    )
+
+
+def get_recent_flea_sales():
+    with database_connection() as conn:
+        return conn.execute(
+            """
+            SELECT obj_id,
+                   COALESCE(NULLIF(TRIM(plain_name), ''), NULLIF(TRIM(scientific_name), ''),
+                            NULLIF(TRIM(description), ''), 'Post utan namn'),
+                   sold_price,
+                   time_stamp_sold
+            FROM posts
+            WHERE sold_on = 'fasta bordet' AND sold_price IS NOT NULL
+            ORDER BY time_stamp_sold DESC, obj_id DESC
+            LIMIT 10
+            """
+        ).fetchall()
+
+
+def recent_flea_sales_view():
+    return render_template('_recent_flea_sales.html', recent_sales=get_recent_flea_sales())
 
 
 def json_get_type(type_nr):
