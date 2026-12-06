@@ -1,0 +1,353 @@
+"""Registration, seller lists and management of auction and fast-price posts."""
+
+from flask import flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from admin_routes import send_email
+from database import database_connection
+from event_routes import is_registration_open
+from post_permissions import can_manage_post
+from post_registration import register_posts
+
+
+def register_routes(app, admin_required):
+    routes = (
+        (('/admin_register_many_posts',), admin_register_many_posts, admin_required, ('GET', 'POST')),
+        (('/register_many_posts',), register_many_posts, login_required, ('GET', 'POST')),
+        (('/list',), list_posts, None, None),
+        (('/list_my_posts',), list_my_posts, login_required, None),
+        (('/list_seller_posts/<seller_id>', '/list_seller_posts'), list_seller_posts, admin_required, None),
+        (('/list_post_checkin/<seller_id>', '/list_post_checkin'), list_posts_checkin, admin_required, None),
+        (('/delete_post/<post_id>', '/delete_post'), delete_post, login_required, None),
+        (('/edit_post/<post_id>', '/edit_post'), edit_post, login_required, ('GET', 'POST')),
+        (('/check_in_post/<post_id>', '/check_in_post'), check_in_post, admin_required, None),
+        (('/check_out_post/<post_id>', '/check_out_post'), check_out_post, admin_required, None),
+    )
+    for urls, view, permission, methods in routes:
+        protected_view = permission(view) if permission else view
+        for url in urls:
+            app.add_url_rule(url, view_func=protected_view, methods=methods)
+
+
+def admin_register_many_posts():
+    """
+    Register many new post at the same time for another seller
+    :return:
+    """
+    if request.method == 'POST':
+        # seller_email = request.form['seller_email']
+        types = request.form.getlist('type')
+        scinames = request.form.getlist('sciname')
+        popnames = request.form.getlist('popname')
+        min_prices = request.form.getlist('min_price')
+        fixed_prices = request.form.getlist('fixed_price')
+        descriptions = request.form.getlist('description')
+        seller_id = request.form['seller_select']
+
+        new_items = zip(scinames, popnames, descriptions, types, min_prices, fixed_prices)
+        with database_connection() as conn:
+            register_posts(conn, seller_id, new_items, allow_unnamed=True)
+
+            flash("Posterna registrerade.")
+
+    # Fetch sale types from database, generate a select for the default sale type
+    select = '<select class="selectpicker form-control" id="master_type" name="master_type">'
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
+        result = cur.fetchall()
+        for row in result:
+            tempstr = '<option value="{}">{}</option>'.format(row[0], row[1])
+            select += tempstr
+        # Get list of sellers
+        cur.execute('SELECT seller_id, sellers.seller_id || " - " || sellers.name FROM sellers')
+        sellers = cur.fetchall()
+
+    select += '</select>'
+
+    return render_template('admin_register_many_posts.html', select=select, sellers=sellers)
+
+
+
+def register_many_posts():
+    """
+    Register many new post at the same time
+    :return:
+    """
+    if request.method == 'POST':
+        # seller_email = request.form['seller_email']
+        types = request.form.getlist('type')
+        scinames = request.form.getlist('sciname')
+        popnames = request.form.getlist('popname')
+        # quantity = request.form.getlist('quantity')
+        min_prices = request.form.getlist('min_price')
+        fixed_prices = request.form.getlist('fixed_price')
+        descriptions = request.form.getlist('description')
+
+        new_items = zip(scinames, popnames, descriptions, types, min_prices, fixed_prices)
+        # new_items = zip(scinames, popnames, quantity, descriptions, types, min_prices, fixed_prices)
+
+        seller_id = current_user.get_id()
+        with database_connection() as conn:
+            nr_posts = register_posts(conn, seller_id, new_items, allow_unnamed=False)
+
+            flash("{} poster registrerade.".format(nr_posts))
+            send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
+
+    # Fetch sale types from database, generate a select for the default sale type
+    select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
+        result = cur.fetchall()
+        for row in result:
+            tempstr = '<option value="{}">{}</option>'.format(row[0], row[1])
+            select += tempstr
+    select += '</select>'
+    return render_template('register_many_posts.html', select=select, registration_open=is_registration_open())
+
+
+
+def list_posts():
+    """
+    Page for listing all posts in the database
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        nr_posts = []
+        cur.execute("select count(*) from posts")
+        res = cur.fetchone()
+        nr_posts.append("Antal poster: {}".format(res[0]))
+        cur.execute("SELECT count(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id group by used_types.sale_type")
+        res = cur.fetchall()
+
+        for row in res:
+            if row[1] == "auction":
+                nr_posts.append("Auktion: {}".format(row[0]))
+            if row[1] == "fixed_price":
+                nr_posts.append("Fastpris: {}".format(row[0]))
+
+        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.description, used_types.description
+        FROM posts
+        INNER JOIN used_types
+        ON posts.type=used_types.type_id""")
+        result = cur.fetchall()
+        return render_template('list_all_posts.html', heading="Anmälda poster", nr_posts=nr_posts, data=result)
+
+
+
+def list_my_posts():
+    """
+    Page for listing current users posts in the database
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur_id = current_user.get_id()
+        print(cur_id)
+        nr_posts = []
+        cur.execute("SELECT  COUNT(*) FROM posts WHERE seller_id=?", [cur_id])
+        res = cur.fetchone()
+        nr_posts.append("Antal poster: {}".format(res[0]))
+        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE seller_id = ? GROUP BY used_types.sale_type", [cur_id])
+        res = cur.fetchall()
+
+        for row in res:
+            if row[1] == "auction":
+                nr_posts.append("Auktion: {}".format(row[0]))
+            if row[1] == "fixed_price":
+                nr_posts.append("Fastpris: {}".format(row[0]))
+
+        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description
+        FROM posts
+        INNER JOIN used_types
+        ON posts.type=used_types.type_id
+        WHERE seller_id = ?""", [cur_id])
+        result = cur.fetchall()
+        return render_template('list_my_posts.html', heading="Mina anmälda poster", nr_posts=nr_posts, data=result, user=cur_id, registration_open=is_registration_open(), print_labels=True)
+
+
+
+def list_seller_posts(seller_id=None):
+    """
+    Page for listing a sellers posts in the database
+    """
+    if seller_id == None:
+        print("ingen säljar id")
+        return
+    with database_connection() as conn:
+        cur = conn.cursor()
+
+        print("seller id", seller_id)
+        nr_posts = []
+        cur.execute("SELECT  COUNT(*) FROM posts WHERE seller_id=?", [seller_id])
+        res = cur.fetchone()
+        nr_posts.append("Antal poster: {}".format(res[0]))
+
+        cur.execute("SELECT name FROM sellers WHERE seller_id = ?", [seller_id])
+        res = cur.fetchone()
+        seller_name = res[0]
+
+        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE seller_id = ? GROUP BY used_types.sale_type", [seller_id])
+        res = cur.fetchall()
+
+        for row in res:
+            if row[1] == "auction":
+                nr_posts.append("Auktion: {}".format(row[0]))
+            if row[1] == "fixed_price":
+                nr_posts.append("Fastpris: {}".format(row[0]))
+
+        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description
+        FROM posts
+        INNER JOIN used_types
+        ON posts.type=used_types.type_id
+        WHERE seller_id = ?""", [seller_id])
+        result = cur.fetchall()
+        return render_template('list_my_posts.html', heading="{} anmälda poster".format(seller_name), nr_posts=nr_posts, data=result, user=seller_id, registration_open=is_registration_open(), print_labels=False)
+
+
+
+def list_posts_checkin(seller_id=None):
+    """
+    Page for listing and check in and out sellers posts in the database
+    """
+    if seller_id:
+        with database_connection() as conn:
+            cur = conn.cursor()
+            list_sql = 'SELECT obj_id, scientific_name, plain_name, description, is_checked_in FROM posts WHERE seller_id=?'
+            cur.execute(list_sql, [seller_id])
+            result = cur.fetchall()
+            return render_template('list_posts_checkin.html', data=result)
+
+
+
+def delete_post(post_id=None):
+    """
+    Deletes a post from the database
+    """
+    if is_registration_open():
+        with database_connection() as conn:
+            cur = conn.cursor()
+            if post_id:
+                # Check that the current user owns the post
+                cur_id = current_user.get_id()
+                check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
+                cur.execute(check_user_sql, [post_id])
+                owner_id = str(cur.fetchone()[0])
+                if can_manage_post(cur_id, owner_id, current_user.is_admin):
+                    delete_posts_sql = "DELETE FROM posts WHERE obj_id=?"
+                    cur.execute(delete_posts_sql, [post_id])
+                else:
+                    flash("Du har inte rättigheter att radera den posten.")
+                    return redirect(request.referrer)
+    else:
+        flash("Registreringen är stängd.")
+    return redirect(request.referrer)
+
+
+
+def edit_post(post_id=None):
+    """
+    Edits a post from the database
+    """
+    if not is_registration_open() and current_user.is_admin is False:
+        flash("Registreringen är stängd.")
+        # return redirect(url_for('list_posts'))
+        return redirect(request.referrer)
+
+    if request.method == 'POST':
+        post_id = request.form['post_id']
+        post_type = request.form['master_type']
+        sciname = request.form['sciname']
+        popname = request.form['popname']
+        min_price = request.form['min_price']
+        fixed_price = request.form['fixed_price']
+        description = request.form['description']
+        with database_connection() as conn:
+            cur = conn.cursor()
+            # Check that the current user owns the post
+            cur_id = current_user.get_id()
+            check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
+            cur.execute(check_user_sql, [post_id])
+            owner_id = str(cur.fetchone()[0])
+            if can_manage_post(cur_id, owner_id, current_user.is_admin):
+                edit_posts_sql = "UPDATE posts SET scientific_name=?, plain_name=?, description=?, type=?, minimum_price=?, fixed_price=?, label_printed=? WHERE obj_id=?; "
+                cur.execute(edit_posts_sql, [sciname, popname, description, post_type, min_price, fixed_price, "no", post_id])
+                flash("Posten uppdaterad")
+                if current_user.is_admin:
+                    return redirect(url_for('list_posts'))
+                else:
+                    return redirect(url_for('list_my_posts'))
+            else:
+                flash("Du har inte rättigheter att ändra på den posten.")
+                if current_user.is_admin:
+                    return redirect(url_for('list_posts'))
+                else:
+                    return redirect(url_for('list_my_posts'))
+    else:
+        if post_id:
+
+            with database_connection() as conn:
+                cur = conn.cursor()
+                # Check that the current user owns the post
+                cur_id = current_user.get_id()
+                check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
+                cur.execute(check_user_sql, [post_id])
+                owner_id = str(cur.fetchone()[0])
+                if can_manage_post(cur_id, owner_id, current_user.is_admin):
+                    # Get the postdata
+                    edit_posts_sql = 'SELECT obj_id, scientific_name, plain_name, description, type, COALESCE(minimum_price, ""), COALESCE(fixed_price, "") FROM posts WHERE obj_id=?'
+                    cur.execute(edit_posts_sql, [post_id])
+                    data = cur.fetchone()
+
+                    # make the selectinput
+                    cur_type = int(data[4])
+                    cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
+                    result = cur.fetchall()
+                    select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'
+                    for row in result:
+                        if row[0] == cur_type:
+                            selected = "selected"
+                        else:
+                            selected = ""
+                        tempstr = '<option value="{}" {}>{}</option>'.format(row[0], selected, row[1])
+                        select += tempstr
+                    select += '</select>'
+
+                    return render_template('edit_post.html', data=data, select=select)
+                else:
+                    flash("Du har inte rättigheter att ändra på den posten.")
+                    if current_user.is_admin:
+                        return redirect(url_for('list_all_posts'))
+                    else:
+                        return redirect(url_for('list_my_posts'))
+        else:
+            if current_user.is_admin:
+                return redirect(url_for('list_posts'))
+            else:
+                return redirect(url_for('list_my_posts'))
+
+
+
+def check_in_post(post_id=None):
+    """
+    Marks a seller as checked in at the event
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        if post_id:
+            checkin_posts_sql = 'UPDATE posts SET is_checked_in = "yes" WHERE obj_id=?'
+            cur.execute(checkin_posts_sql, [post_id])
+    return redirect(request.referrer)
+
+
+
+def check_out_post(post_id=None):
+    """
+    Marks a seller as not checked in at the event
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        if post_id:
+            checkin_seller_sql = 'UPDATE posts SET is_checked_in = "no" WHERE obj_id=?'
+            cur.execute(checkin_seller_sql, [post_id])
+        return redirect(request.referrer)
