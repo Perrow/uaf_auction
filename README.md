@@ -88,17 +88,18 @@ sudo a2ensite uaf.conf
 sudo systemctl reload apache2
 ```
 
-There must be a wsgi file in the same folder as the python program. 
-In the above VirtualHost definifion WSGIScriptAlias points to this file. 
-This links the requested path in the webb-browser to the python program to run. 
-It should look like this:
-```
-import sys
+Point Apache's `WSGIScriptAlias` at the repository's `uaf.wsgi` file. If
+your server has a custom WSGI script, update it once to use the same startup
+function (keep the repository directory on Python's import path).
 
-sys.path.append('/home/pi/uaf')
-from uaf import app as application
+```python
+from application import get_application
+
+application = get_application()
 ```
 
+Local development uses `python run_dev.py`. Both startup paths register the
+same routes and initialize the same database extensions.
 
 ### Python3
 

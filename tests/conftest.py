@@ -54,12 +54,13 @@ def database(tmp_path):
     return path, query
 
 
-@pytest.fixture(params=["run_dev.py", "uaf.wsgi"])
+@pytest.fixture(params=["run_dev.py", "uaf.wsgi", "uaf.py"])
 def app(database, monkeypatch, request):
     # Exercise the shipped startup script each time. The config read is replaced
     # before uaf binds its global DATABASE or any extensions open a connection.
     import sys
 
+    from flask import Flask
     from flask.config import Config
 
     path, _ = database
@@ -74,17 +75,23 @@ def app(database, monkeypatch, request):
         )
         return True
 
-    for name in ("uaf", "display_state", "email_confirmation", "event_prefill",
+    for name in ("application", "uaf", "display_state", "email_confirmation", "event_prefill",
                  "extra_labels", "label_preview", "latest_sale", "payment_records",
                  "payment_report_pdf", "password_reset", "post_limit", "result_email",
                  "swish_qr"):
         monkeypatch.delitem(sys.modules, name, raising=False)
 
+    def skip_server_start(app, **kwargs):
+        assert app.testing
+
+    monkeypatch.setattr(Flask, "run", skip_server_start)
     with patch.object(Config, "from_pyfile", load_test_config):
         from runpy import run_path
 
         monkeypatch.setattr(sys, "path", sys.path.copy())
-        namespace = run_path(str(Path(__file__).resolve().parents[1] / request.param))
+        entry_point = Path(__file__).resolve().parents[1] / request.param
+        run_name = "__main__" if request.param == "uaf.py" else None
+        namespace = run_path(str(entry_point), run_name=run_name)
     application = namespace.get("application", namespace.get("app"))
 
     import smtplib
