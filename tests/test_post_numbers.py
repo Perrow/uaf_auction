@@ -107,7 +107,7 @@ def test_pdf_confirmation_ignores_posts_registered_after_download(client, login,
     ]
 
 
-def test_ids_continue_after_deletion_and_event_reset(client, login, database):
+def test_ids_restart_between_events(client, login, database):
     _, query = database
     assert login("admin").status_code == 302
     for category in (1, 2):
@@ -115,6 +115,13 @@ def test_ids_continue_after_deletion_and_event_reset(client, login, database):
             **post_form(category, "Registrerad i första tillfället"), "seller_select": "2",
         }).status_code == 200
     query("DELETE FROM posts WHERE obj_id IN (?, ?)", (103, FIXED_PRICE_START))
+    for category in (1, 2):
+        assert client.post("/admin_register_many_posts", data={
+            **post_form(category, "Ny efter radering"), "seller_select": "2",
+        }).status_code == 200
+    assert query("SELECT obj_id FROM posts ORDER BY obj_id") == [
+        (101,), (102,), (104,), (FIXED_PRICE_START + 1,),
+    ]
     old_token = client.get("/all_labels").headers["X-Label-Download-Token"]
 
     assert client.post("/create_event", data={
@@ -131,7 +138,7 @@ def test_ids_continue_after_deletion_and_event_reset(client, login, database):
             **post_form(category, "Registrerad i nästa tillfälle"), "seller_select": "1",
         }).status_code == 200
     assert query("SELECT obj_id FROM posts ORDER BY obj_id") == [
-        (104,), (FIXED_PRICE_START + 1,),
+        (1,), (FIXED_PRICE_START,),
     ]
     assert client.post("/confirm_label_print", data={"download_token": old_token}).status_code == 409
     assert query("SELECT DISTINCT label_printed FROM posts") == [("no",)]
@@ -155,3 +162,26 @@ def test_full_auction_series_rolls_back_mixed_registration(client, login, databa
         **data, "seller_select": "2",
     }).status_code == 200
     assert query("SELECT MAX(obj_id) FROM posts") == [(FIXED_PRICE_START,)]
+
+
+def test_upgrade_preserves_existing_large_numbers(database):
+    path, query = database
+    app = Flask(__name__)
+    app.config["DATABASE"] = path
+    with database_connection(app, immediate=True) as conn:
+        for version, migration in enumerate(migrations._MIGRATIONS[:-1], 1):
+            migration(conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+        conn.execute("INSERT INTO posts (obj_id, seller_id, type) VALUES (100000, 2, '2')")
+        conn.execute("UPDATE post_number_sequences SET last_id = 100000 WHERE sale_type = 'fixed_price'")
+    migrations.migrate_database(app)
+    assert query("SELECT obj_id FROM posts ORDER BY obj_id") == [(101,), (102,), (100000,)]
+    with database_connection(app, immediate=True) as conn:
+        assert next_post_number(conn, "fixed_price") == 1000
+        assert next_post_number(conn, "auction") == 103
+        conn.execute("UPDATE post_number_sequences SET last_id = 9998 WHERE sale_type = 'fixed_price'")
+        assert next_post_number(conn, "fixed_price") == 9999
+        from post_numbers import PostNumberExhausted
+        import pytest
+        with pytest.raises(PostNumberExhausted):
+            next_post_number(conn, "fixed_price")

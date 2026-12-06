@@ -65,6 +65,7 @@ def post_message(post_id):
 
     with database_connection() as conn:
         seller, posts = _seller_posts(conn, post_id)
+        generation = conn.execute("SELECT generation FROM event_generation WHERE id = 1").fetchone()[0]
         history = conn.execute(
             """SELECT messages.sent_at, messages.recipient,
                       (SELECT GROUP_CONCAT(post_id, ', ')
@@ -73,8 +74,9 @@ def post_message(post_id):
                FROM post_messages AS messages
                JOIN post_message_items ON post_message_items.submission_id = messages.submission_id
                WHERE post_message_items.post_id = ? AND messages.sent_at IS NOT NULL
+                 AND (messages.event_generation = ? OR (messages.event_generation = 0 AND ? = 1))
                ORDER BY messages.sent_at DESC LIMIT 20""",
-            (post_id,),
+            (post_id, generation, generation),
         ).fetchall()
 
     recipient = _recipient_address(seller[2])
@@ -89,6 +91,7 @@ def post_message(post_id):
             "submission": secrets.token_urlsafe(24),
             "actor": current_user.get_id(),
             "anchor": post_id,
+            "event_generation": generation,
             "seller": seller[0],
             "recipient": recipient,
             "posts": [list(post) for post in selected],
@@ -115,6 +118,9 @@ def _send_confirmed_message(post_id):
 
     submission = details["submission"]
     with database_connection(immediate=True) as conn:
+        generation = conn.execute("SELECT generation FROM event_generation WHERE id = 1").fetchone()[0]
+        if details.get("event_generation") != generation:
+            abort(409, "Tillfället har ändrats. Förhandsgranska meddelandet på nytt.")
         seller, available = _seller_posts(conn, post_id)
         ids = {str(post[0]) for post in details["posts"]}
         selected = _post_selection(available, ids)
@@ -125,9 +131,9 @@ def _send_confirmed_message(post_id):
         ):
             abort(409, "Säljaren eller posterna har ändrats. Förhandsgranska meddelandet på nytt.")
         reserved = conn.execute(
-            """INSERT INTO post_messages (submission_id, actor_id, recipient)
-               VALUES (?, ?, ?) ON CONFLICT(submission_id) DO NOTHING""",
-            (submission, details["actor"], details["recipient"]),
+            """INSERT INTO post_messages (submission_id, actor_id, recipient, event_generation)
+               VALUES (?, ?, ?, ?) ON CONFLICT(submission_id) DO NOTHING""",
+            (submission, details["actor"], details["recipient"], generation),
         )
         if reserved.rowcount != 1:
             flash("Meddelandet har redan behandlats. Se tidigare utskick innan du skickar igen.", "warning")

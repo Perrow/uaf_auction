@@ -8,6 +8,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 
 from database import database_connection
 from payment_records import SESSION_KEY as PAYMENT_SESSION_KEY
+from post_numbers import reset_event_number_sequences
 from registration_deadline import EVENT_TIMEZONE, parse_local_deadline
 
 
@@ -68,6 +69,8 @@ def create_event():
             for table in event_tables:
                 cur.execute(f"DELETE FROM {table}")
             cur.execute("DELETE FROM sqlite_sequence WHERE name = 'sellers'")
+            reset_event_number_sequences(conn)
+            cur.execute("UPDATE event_generation SET generation = generation + 1 WHERE id = 1")
             cur.execute(
                 """INSERT INTO display_state (id, post_id, updated_at)
                    VALUES (1, NULL, ?)

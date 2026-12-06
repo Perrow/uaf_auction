@@ -23,6 +23,7 @@ class PostSale(NamedTuple):
     last_correction_id: int | None
     event_name: str | None
     event_date: str | None
+    event_generation: int
 
     def blocking_reason(self):
         if self.payment_id is not None:
@@ -44,8 +45,11 @@ def _get_post_sale(conn, post_id):
                COALESCE(NULLIF(posts.plain_name, ''), posts.scientific_name, ''),
                posts.sold_on, posts.sold_price, posts.sold_by, posts.time_stamp_sold,
                posts.payment_id, COALESCE(posts.is_closed = 'yes', 0) OR COALESCE(sellers.is_closed = 'yes', 0),
-               (SELECT MAX(correction_id) FROM sale_corrections WHERE post_id = posts.obj_id),
-               (SELECT event_name FROM auction_info LIMIT 1), (SELECT date FROM auction_info LIMIT 1)
+               (SELECT MAX(correction_id) FROM sale_corrections WHERE post_id = posts.obj_id
+                AND (event_generation = (SELECT generation FROM event_generation WHERE id = 1)
+                     OR (event_generation = 0 AND (SELECT generation FROM event_generation WHERE id = 1) = 1))),
+               (SELECT event_name FROM auction_info LIMIT 1), (SELECT date FROM auction_info LIMIT 1),
+               (SELECT generation FROM event_generation WHERE id = 1)
         FROM posts LEFT JOIN sellers USING (seller_id)
         WHERE posts.obj_id = ?
         """,
@@ -70,13 +74,13 @@ def _save_correction(conn, sale):
         INSERT INTO sale_corrections (
             post_id, seller_id, event_name, event_date, previous_sold_on,
             previous_sold_price, previous_sold_by, previous_sold_at,
-            corrected_by, corrected_by_name, corrected_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            corrected_by, corrected_by_name, corrected_at, event_generation
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             sale.post_id, sale.seller_id, sale.event_name, sale.event_date, sale.sold_on,
             sale.sold_price, sale.sold_by, sale.sold_at, current_user.get_id(),
-            current_user.name, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            current_user.name, datetime.now(timezone.utc).isoformat(timespec="seconds"), sale.event_generation,
         ),
     )
     conn.execute(
