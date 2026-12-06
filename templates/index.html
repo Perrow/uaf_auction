@@ -17,6 +17,9 @@
             <p class="lead mb-0">
                 {{ event_date }} · {{ club_name }}
             </p>
+            {% if max_auction_posts is defined and max_auction_posts is not none %}
+                <p class="mt-2 mb-0">Maxantal auktionsposter: {{ max_auction_posts }}</p>
+            {% endif %}
         </div>
     </section>
 
