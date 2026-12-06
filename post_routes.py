@@ -157,6 +157,13 @@ def list_posts():
                WHERE posts.deleted_at IS NULL
                GROUP BY used_types.sale_type"""
         ))
+        limit_row = conn.execute("SELECT max_registered_posts FROM auction_info LIMIT 1").fetchone()
+        max_auction_posts = limit_row[0] if limit_row else None
+        # Match the registration-limit trigger, which also counts retained printed posts.
+        registered_auction_posts = conn.execute(
+            "SELECT COUNT(*) FROM posts JOIN used_types ON posts.type = used_types.type_id "
+            "WHERE used_types.is_auction = 1"
+        ).fetchone()[0]
         rows = conn.execute(
             f"""SELECT posts.obj_id, posts.scientific_name, posts.plain_name, posts.description,
                        used_types.description,
@@ -173,6 +180,8 @@ def list_posts():
         heading="Anmälda poster",
         total_posts=sum(counts.values()),
         auction_posts=counts.get("auction", 0),
+        max_auction_posts=max_auction_posts,
+        registered_auction_posts=registered_auction_posts,
         fixed_price_posts=counts.get("fixed_price", 0),
         data=rows,
         sale_type=sale_type,
