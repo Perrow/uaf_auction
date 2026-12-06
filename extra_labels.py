@@ -9,7 +9,8 @@ from functools import wraps
 from flask import g, redirect, request, url_for
 from flask_login import current_user
 
-import uaf
+from post_registration import should_register_post
+
 import zlabels
 
 
@@ -187,7 +188,7 @@ def _wrap_registration_view(original_view, is_admin):
             for index, (scientific_name, plain_name) in enumerate(
                 zip(scientific_names, plain_names)
             ):
-                if is_admin or scientific_name or plain_name:
+                if should_register_post(scientific_name, plain_name, allow_unnamed=is_admin):
                     submitted_indexes.append(index)
 
             for post_id, index in zip(created_ids, submitted_indexes):
@@ -270,7 +271,7 @@ def _wrap_create_event(original_view):
     return wrapped
 
 
-def _get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
+def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
     with database_connection() as conn:
         _ensure_schema(conn)
         cur = conn.cursor()
@@ -391,5 +392,3 @@ def register_routes(app):
             )
 
         app.config["_EXTRA_LABEL_VIEWS_WRAPPED"] = True
-
-    uaf.get_labels_pdf = _get_labels_pdf

@@ -17,8 +17,11 @@ from functools import wraps
 import smtplib
 from email.mime.text import MIMEText
 ###
+from auction_finance import calculate_commission, calculate_seller_settlement, get_seller_extra_label_fees
+from post_registration import register_posts
+from post_permissions import can_manage_post
 import user_model
-import zlabels
+from extra_labels import get_labels_pdf
 import make_compilation_pdf
 import make_receipt_pdf
 import list_shorter
@@ -311,9 +314,7 @@ def admin_register_many_posts():
 
         new_items = zip(scinames, popnames, descriptions, types, min_prices, fixed_prices)
         with database_connection(app=app) as conn:
-            cur = conn.cursor()
-            for scientific_name, plain_name, description, post_type, minimum_price, fixed_price in new_items:
-                cur.execute("INSERT INTO posts (seller_id, scientific_name, plain_name, description, type, minimum_price, fixed_price, time_stamp_registration, label_printed, is_checked_in, is_closed) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (seller_id, scientific_name, plain_name, description, post_type, minimum_price, fixed_price, time.strftime("%Y-%m-%d %H:%M:%S"), "no", "no", "no"))
+            register_posts(conn, seller_id, new_items, allow_unnamed=True)
 
             flash("Posterna registrerade.")
 
@@ -356,15 +357,8 @@ def register_many_posts():
         # new_items = zip(scinames, popnames, quantity, descriptions, types, min_prices, fixed_prices)
 
         seller_id = current_user.get_id()
-        nr_posts = 0
         with database_connection(app=app) as conn:
-            cur = conn.cursor()
-            for scientific_name, plain_name, description, post_type, minimum_price, fixed_price in new_items:
-                if scientific_name == "" and plain_name == "":
-                    pass
-                else:
-                    nr_posts += 1
-                    cur.execute("INSERT INTO posts (seller_id, scientific_name, plain_name,  description, type, minimum_price, fixed_price, time_stamp_registration, label_printed, is_checked_in, is_closed) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (seller_id, scientific_name, plain_name, description, post_type, minimum_price, fixed_price, time.strftime("%Y-%m-%d %H:%M:%S"), "no", "no", "no"))
+            nr_posts = register_posts(conn, seller_id, new_items, allow_unnamed=False)
 
             flash("{} poster registrerade.".format(nr_posts))
             send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
@@ -514,7 +508,7 @@ def delete_post(post_id=None):
                 check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
                 cur.execute(check_user_sql, [post_id])
                 owner_id = str(cur.fetchone()[0])
-                if cur_id == owner_id or current_user.is_admin:  # Admins may delete all posts
+                if can_manage_post(cur_id, owner_id, current_user.is_admin):
                     delete_posts_sql = "DELETE FROM posts WHERE obj_id=?"
                     cur.execute(delete_posts_sql, [post_id])
                 else:
@@ -553,7 +547,7 @@ def edit_post(post_id=None):
             check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
             cur.execute(check_user_sql, [post_id])
             owner_id = str(cur.fetchone()[0])
-            if cur_id == owner_id or current_user.is_admin:  # Admins may edit all posts
+            if can_manage_post(cur_id, owner_id, current_user.is_admin):
                 edit_posts_sql = "UPDATE posts SET scientific_name=?, plain_name=?, description=?, type=?, minimum_price=?, fixed_price=?, label_printed=? WHERE obj_id=?; "
                 cur.execute(edit_posts_sql, [sciname, popname, description, post_type, min_price, fixed_price, "no", post_id])
                 flash("Posten uppdaterad")
@@ -577,7 +571,7 @@ def edit_post(post_id=None):
                 check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
                 cur.execute(check_user_sql, [post_id])
                 owner_id = str(cur.fetchone()[0])
-                if cur_id == owner_id or current_user.is_admin:  # Admins may edit all posts
+                if can_manage_post(cur_id, owner_id, current_user.is_admin):
                     # Get the postdata
                     edit_posts_sql = 'SELECT obj_id, scientific_name, plain_name, description, type, COALESCE(minimum_price, ""), COALESCE(fixed_price, "") FROM posts WHERE obj_id=?'
                     cur.execute(edit_posts_sql, [post_id])
@@ -1559,62 +1553,6 @@ def unprinted_labels_server_print(selected_id=None):
     return '', 204  # empty response
 
 
-def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
-    """
-    Generates a pdf with all the sellers labels or the labels for one seller identified by the seller id
-    :param selected_id: seller_id to print labels for
-    :param only_printed: If true only print labels that is mot marked as printed in database
-    :param mark_printed: If True then labels that are printed are marked as printed in the database
-    :return: a pdf as a cStringIO object
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT event_name, date from auction_info")
-        auction_info = cur.fetchone()
-        auction_name = auction_info[0]
-        auction_date = auction_info[1]
-        cur.execute("SELECT label_type, border FROM label_type")
-        data = cur.fetchone()
-        label_type = "without_margins_24"
-        border = "no"
-        if data is not None:
-            label_type = data[0]
-            border = data[1]
-        labels = zlabels.ZLabels("mypdf", auction_name, auction_date, label_type, border)
-        if selected_id:
-            cur.execute("SELECT seller_id, name, phone, aquarium_club FROM sellers WHERE seller_id=?", [selected_id])
-        else:
-            cur.execute("SELECT seller_id, name, phone, aquarium_club FROM sellers")
-        sellers = cur.fetchall()
-        data = []
-        printed_labels = []
-        for seller in sellers:
-            seller_id = seller[0]
-            if only_printed:
-                cur.execute("""SELECT posts.obj_id, posts.plain_name, posts.scientific_name, posts.fixed_price, posts.minimum_price, all_types.sale_type, all_types.description, posts.quantity, posts.description FROM posts
-                        INNER JOIN all_types ON posts.type = all_types.type_id
-                        WHERE posts.seller_id=? and posts.label_printed='no'""", (seller_id,))
-            else:
-                cur.execute("""SELECT posts.obj_id, posts.plain_name, posts.scientific_name, posts.fixed_price, posts.minimum_price, all_types.sale_type, all_types.description, posts.quantity, posts.description FROM posts
-                        INNER JOIN all_types ON posts.type = all_types.type_id
-                        WHERE posts.seller_id=?""", (seller_id,))
-            posts = cur.fetchall()
-            seller_data = [seller[0], seller[1], seller[2], seller[3]]
-            post_data = []
-            for post in posts:
-                printed_labels.append(str(post[0]))
-                post_data.append([post[0], post[1], post[2], post[3], post[4], post[5], post[7], post[8]])
-            seller_data.append(post_data)
-            data.append(seller_data)
-        if mark_printed:
-            # Mark printed labels as printed in database
-            update_sql = "UPDATE posts SET label_printed = 'yes'  WHERE obj_id IN({})".format(", ".join(printed_labels))
-            cur.execute(update_sql)
-            conn.commit()
-
-    pdf = labels.make_pdf(data)
-    return pdf
-
 
 @app.route('/economic_report_view')
 @admin_required
@@ -1681,26 +1619,15 @@ def get_economic_report_pdf():
                 tot_sold = 0
             count_sold = sold[1]
 
-            cur.execute(
-                """
-                SELECT COALESCE(SUM(extra_labels.fee), 0)
-                FROM extra_labels
-                INNER JOIN posts ON posts.obj_id = extra_labels.post_id
-                WHERE posts.seller_id = ?
-                """,
-                [seller_id],
-            )
-            extra_label_fees = float(cur.fetchone()[0] or 0)
+            extra_label_fees = get_seller_extra_label_fees(conn, seller_id)
 
             # Include sellers that either sold something or have extra-label fees.
             if tot_sold <= 0 and extra_label_fees <= 0:
                 continue
 
-            to_society = tot_sold * commision
-            to_society = int(to_society + 0.5)
-            available_after_commission = max(0, tot_sold - to_society)
-            charged_extra_label_fee = min(extra_label_fees, available_after_commission)
-            to_seller = int(available_after_commission - charged_extra_label_fee)
+            to_society, charged_extra_label_fee, to_seller = calculate_seller_settlement(
+                tot_sold, commision, extra_label_fees
+            )
 
             cur.execute("SELECT  count(*) FROM posts WHERE seller_id=?", [seller_id])
             tot_nr_posts = cur.fetchone()[0]
@@ -1765,8 +1692,7 @@ def get_economic_report_pdf():
             tot_data_type.append([row[2], stat[row[2]], row[1], int(row[0])])
 
         tot_sold_sum = int(tot_sold_sum)
-        tot_commision = tot_sold_sum * commision
-        tot_commision = int(tot_commision + 0.5)
+        tot_commision = calculate_commission(tot_sold_sum, commision)
         tot_extra_label_fees = sum(row[9] for row in data)
         netto = int(max(0, tot_sold_sum - tot_commision - tot_extra_label_fees))
 
@@ -1980,16 +1906,7 @@ def get_compilation_pdf(selected_id=None, only_checked=False, include_receipt=Tr
             except TypeError:
                 tot_sold = 0
 
-            cur.execute(
-                """
-                SELECT COALESCE(SUM(extra_labels.fee), 0)
-                FROM extra_labels
-                INNER JOIN posts ON posts.obj_id = extra_labels.post_id
-                WHERE posts.seller_id = ?
-                """,
-                [seller_id],
-            )
-            extra_label_fees = float(cur.fetchone()[0] or 0)
+            extra_label_fees = get_seller_extra_label_fees(conn, seller_id)
 
             if tot_sold <= 0 and extra_label_fees <= 0 and (selected_id is None) and not only_checked:
                 print("Skipping seller {} with no sales or extra-label fees".format(seller_id))
@@ -2105,16 +2022,7 @@ def get_receipt_pdf(selected_id=None, checked=False):
             shorter = list_shorter.ListShorter()
             checked_in_post_ids = shorter.short(checked_in_post_ids)
 
-            cur.execute(
-                """
-                SELECT COALESCE(SUM(extra_labels.fee), 0)
-                FROM extra_labels
-                INNER JOIN posts ON posts.obj_id = extra_labels.post_id
-                WHERE posts.seller_id = ?
-                """,
-                seller_id,
-            )
-            extra_label_fees = float(cur.fetchone()[0] or 0)
+            extra_label_fees = get_seller_extra_label_fees(conn, seller_id[0])
 
             data.append([
                 seller_id,
