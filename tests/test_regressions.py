@@ -176,3 +176,18 @@ def test_startup_reuses_initialized_application(app):
     original_routes = tuple(app.url_map.iter_rules())
     assert get_application() is app
     assert tuple(app.url_map.iter_rules()) == original_routes
+
+
+def test_seller_and_admin_registration_rules_for_blank_names(client, login, database):
+    _, query = database
+    data = {
+        "type": "2", "sciname": "", "popname": "", "min_price": "",
+        "fixed_price": "10", "description": "Post utan namn", "seller_select": "2",
+    }
+    login()
+    assert client.post("/register_many_posts", data=data).status_code in (200, 302)
+    assert query("SELECT seller_id FROM posts WHERE description = ?", (data["description"],)) == []
+
+    login("admin")
+    assert client.post("/admin_register_many_posts", data=data).status_code == 200
+    assert query("SELECT seller_id FROM posts WHERE description = ?", (data["description"],)) == [(2,)]
