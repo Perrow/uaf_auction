@@ -18,6 +18,7 @@ Använd en kopia med syntetiska data eller en särskild testdatabas. Kör `pytho
 - Registrera en syntetisk auktionstransaktion och korrigera den som administratör. Kontrollera rapportbelopp, senaste försäljningen och att en korrigering av en post med registrerad betalning spärras.
 - Registrera flera syntetiska fastprisförsäljningar. Kontrollera att historiken visar rätt ordning och att automatisk uppdatering lämnar pågående inmatning och fokus kvar.
 - Kontrollera inlämningskvitto, ekonomirapport och betalningsrapport med syntetiska belopp och etikettavgifter.
+- Konfigurera SMTP till en testbrevlåda. Förhandsgranska ett meddelande om flera poster, kontrollera mottagaren och verifiera att ett skickat testmeddelande visas i utskickshistoriken.
 - Verifiera att kopian av en äldre databas behåller poster och säljare vid uppgraderingen. Starta sedan om appen en gång till och kontrollera att data är oförändrade.
 
 # Kontrollista före framtida produktionsdriftsättning

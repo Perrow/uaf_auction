@@ -10,6 +10,7 @@ import admin_routes
 import auth_routes
 import event_routes
 import label_routes
+import post_message_routes
 import post_routes
 import report_routes
 import sales_routes
@@ -159,6 +160,7 @@ def page_not_found(error):
 auth_routes.register_routes(app)
 event_routes.register_routes(app, admin_required)
 post_routes.register_routes(app, admin_required)
+post_message_routes.register_routes(app, admin_required)
 seller_routes.register_routes(app, admin_required)
 sales_routes.register_routes(app, admin_required)
 admin_routes.register_routes(app, admin_required)

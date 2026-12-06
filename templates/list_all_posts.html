@@ -48,6 +48,7 @@
                     <th data-sort="none">Editera</th>
                     <th data-sort="none">Ta bort</th>
                     <th data-sort="none">Försäljning</th>
+                    <th data-sort="none">Meddelande</th>
                 {% endif %}
             </tr>
             </thead>
@@ -75,6 +76,7 @@
                                 Osåld
                             {% endif %}
                         </td>
+                        <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('post_message', post_id=row[0]) }}">Meddela säljaren</a></td>
                     {% endif %}
                 </tr>
             {% endfor %}

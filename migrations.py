@@ -443,10 +443,30 @@ def _add_digital_receipts(conn):
     conn.execute("CREATE INDEX idx_receipt_lookup_expiry ON receipt_lookup_limits(expires_at)")
 
 
+def _add_post_messages(conn):
+    conn.execute(
+        """CREATE TABLE post_messages (
+            submission_id TEXT PRIMARY KEY,
+            actor_id INTEGER NOT NULL,
+            recipient TEXT NOT NULL,
+            attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            sent_at TEXT
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE post_message_items (
+            submission_id TEXT NOT NULL REFERENCES post_messages(submission_id),
+            post_id INTEGER NOT NULL,
+            PRIMARY KEY (submission_id, post_id)
+        )"""
+    )
+    conn.execute("CREATE INDEX idx_post_message_items_post ON post_message_items(post_id)")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
-    _add_digital_receipts,
+    _add_digital_receipts, _add_post_messages,
 )
 
 
