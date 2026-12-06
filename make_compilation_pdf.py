@@ -1,4 +1,6 @@
 # coding=utf-8
+from auction_finance import calculate_seller_settlement
+
 from reportlab.platypus import PageBreak
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, Table, TableStyle
 from reportlab.lib.styles import getSampleStyleSheet
@@ -119,11 +121,9 @@ class Compilation(object):
             extra_label_fee = seller[4] if len(seller) > 4 else 0
             extra_label_fee = float(extra_label_fee or 0)
 
-            to_society = tot_sum * self.commision
-            to_society = int(to_society + 0.5)
-            available_after_commission = max(0, tot_sum - to_society)
-            charged_extra_label_fee = float(min(extra_label_fee, available_after_commission))
-            to_seller = int(available_after_commission - charged_extra_label_fee)
+            to_society, charged_extra_label_fee, to_seller = calculate_seller_settlement(
+                tot_sum, self.commision, extra_label_fee
+            )
             print(tot_sum, to_society, charged_extra_label_fee, to_seller)
 
             data2 = [['', '', '', 'summa', int(tot_sum)],
