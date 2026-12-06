@@ -161,9 +161,9 @@ def register_seller():
             accept_database = "yes"
         has_checked_in = "no"
 
-        with database_connection() as conn:
+        with database_connection(immediate=True) as conn:
             cur = conn.cursor()
-            cur.execute("SELECT email, seller_id FROM sellers WHERE email=?", (email,))
+            cur.execute("SELECT email, seller_id FROM sellers WHERE lower(email)=?", (email,))
             result = cur.fetchone()
             if result:
                 return render_template('done_seller_exists.html')

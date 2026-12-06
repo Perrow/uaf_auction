@@ -7,6 +7,7 @@ from functools import cache
 def get_application():
     """Initialize the legacy Flask application once per Python process."""
     from uaf import app
+    import account_settings
     import display_state
     import email_confirmation
     import event_prefill
@@ -28,6 +29,7 @@ def get_application():
 
     # Some extensions wrap routes registered by earlier extensions.
     # Preserve the order used by the original development and WSGI scripts.
+    account_settings.register_routes(app)
     display_state.register_routes(app)
     email_confirmation.register_routes(app)
     label_preview.register_routes(app)

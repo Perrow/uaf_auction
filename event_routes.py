@@ -63,7 +63,7 @@ def create_event():
             event_tables = (
                 "extra_labels", "password_reset_tokens", "email_confirmation_tokens",
                 "seller_email_confirmation", "posts", "payments", "sellers", "label_downloads",
-                "pending_receipts", "used_types", "auction_info",
+                "pending_receipts", "pending_account_email_changes", "used_types", "auction_info",
             )
             for table in event_tables:
                 cur.execute(f"DELETE FROM {table}")

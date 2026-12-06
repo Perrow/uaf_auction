@@ -33,11 +33,14 @@ def _send_reset_email(recipient, reset_url):
     send_plain_text_email(recipient, "Återställ lösenord", body)
 
 
-def _create_reset_token(seller_id):
+def _create_reset_token(seller_id, email):
     token = secrets.token_urlsafe(32)
     now = int(time.time())
 
-    with database_connection() as conn:
+    with database_connection(immediate=True) as conn:
+        row = conn.execute("SELECT email FROM sellers WHERE seller_id = ?", (seller_id,)).fetchone()
+        if row is None or row[0] != email:
+            return None
         conn.execute(
             """
             INSERT INTO password_reset_tokens
@@ -136,8 +139,8 @@ def register_routes(app):
                         [email],
                     ).fetchone()
 
-                if row is not None:
-                    token = _create_reset_token(row[0])
+                token = _create_reset_token(*row) if row is not None else None
+                if token:
                     reset_url = url_for(
                         "reset_password",
                         token=token,

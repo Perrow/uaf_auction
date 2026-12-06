@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Bekräfta ändrad e-postadress{% endblock %}
+{% block body %}
+<div class="container py-4">
+    <h1 class="h2">Bekräfta ändrad e-postadress</h1>
+    {% if confirmed %}
+        <p class="alert alert-success">E-postadressen har ändrats. Använd den nya adressen nästa gång du loggar in.</p>
+    {% elif invalid %}
+        <p class="alert alert-warning">Bekräftelselänken är ogiltig eller har gått ut. Begär en ny ändring från Mitt konto.</p>
+    {% else %}
+        <p>Godkänn att den nya e-postadressen ska användas för ditt konto.</p>
+        <form method="post"><button class="btn btn-primary" type="submit">Bekräfta e-postadress</button></form>
+    {% endif %}
+</div>
+{% endblock %}

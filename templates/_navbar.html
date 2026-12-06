@@ -114,6 +114,9 @@
                     {% endif %}
                 </span>
                 {% if current_user.is_authenticated %}
+                    {% if not current_user.is_cashier %}
+                        <a class="btn btn-outline-light btn-sm" href="{{ url_for('account_settings') }}">Mitt konto</a>
+                    {% endif %}
                     <a class="btn btn-outline-light btn-sm" href="{{ url_for('logout') }}"><i class="fa fa-sign-out" aria-hidden="true"></i> Logout</a>
                 {% endif %}
             </div>

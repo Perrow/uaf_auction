@@ -19,11 +19,11 @@ from smtp_email import send_plain_text_email
 TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
 
 
-def _token_hash(token):
+def confirmation_token_hash(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _send_confirmation_email(recipient, confirmation_url):
+def send_confirmation_email(recipient, confirmation_url):
     body = (
         "Bekräfta din e-postadress genom att öppna länken nedan.\n\n"
         "{}\n\n"
@@ -37,7 +37,10 @@ def _create_token(seller_id, email):
     token = secrets.token_urlsafe(32)
     now = int(time.time())
 
-    with database_connection() as conn:
+    with database_connection(immediate=True) as conn:
+        current_email = conn.execute("SELECT email FROM sellers WHERE seller_id = ?", (seller_id,)).fetchone()
+        if current_email is None or (current_email[0] or "").strip().lower() != email:
+            raise ValueError("Säljarens e-postadress har ändrats.")
         conn.execute(
             """
             INSERT INTO seller_email_confirmation (seller_id, email, confirmed_at)
@@ -63,7 +66,7 @@ def _create_token(seller_id, email):
                 (token_hash, seller_id, email, created_at, expires_at, used_at)
             VALUES (?, ?, ?, ?, ?, NULL)
             """,
-            [_token_hash(token), seller_id, email, now, now + TOKEN_LIFETIME_SECONDS],
+            [confirmation_token_hash(token), seller_id, email, now, now + TOKEN_LIFETIME_SECONDS],
         )
 
     return token
@@ -76,11 +79,11 @@ def _send_new_confirmation(seller_id, email):
         token=token,
         _external=True,
     )
-    _send_confirmation_email(email, confirmation_url)
+    send_confirmation_email(email, confirmation_url)
 
 
 def _confirm_token(token):
-    token_hash = _token_hash(token)
+    token_hash = confirmation_token_hash(token)
     now = int(time.time())
     with database_connection(timeout=30, immediate=True) as conn:
         row = conn.execute(
