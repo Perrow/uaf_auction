@@ -11,6 +11,7 @@ from flask import Response, current_app, jsonify, request
 from flask_login import current_user, login_required
 
 from payment_records import create_pending_payment, remember_pending_payment
+from sales_permissions import has_sales_access
 
 
 SWISH_QR_URL = 'https://mpc.getswish.net/qrg-swish/api/v1/prefilled'
@@ -53,8 +54,8 @@ def _parse_items(payload):
 
 @login_required
 def swish_qr_image():
-    if not current_user.is_admin:
-        return jsonify({'error': 'Endast administratörer kan skapa Swish-QR.'}), 403
+    if not has_sales_access(current_user):
+        return jsonify({'error': 'Endast administratörer och kassapersonal kan skapa Swish-QR.'}), 403
 
     configured_number = current_app.config.get('SWISH_NUMBER', '')
     swish_number = ''.join(ch for ch in str(configured_number) if ch.isdigit())

@@ -351,7 +351,12 @@ def _upgrade_extensions(conn):
     _upgrade_post_limit(conn)
 
 
-_MIGRATIONS = (_create_core_tables, _upgrade_extensions)
+def _add_cashier_role(conn):
+    if "is_cashier" not in _table_columns(conn.cursor(), "sellers"):
+        conn.execute("ALTER TABLE sellers ADD COLUMN is_cashier INTEGER NOT NULL DEFAULT 0")
+
+
+_MIGRATIONS = (_create_core_tables, _upgrade_extensions, _add_cashier_role)
 
 
 def migrate_database(app):

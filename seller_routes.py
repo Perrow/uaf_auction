@@ -1,6 +1,6 @@
 """Seller administration routes for the auction application."""
 
-from flask import redirect, render_template, request, url_for
+from flask import abort, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from database import database_connection
@@ -8,6 +8,7 @@ from database import database_connection
 
 def register_routes(app, admin_required):
     """Keep the original endpoint names and both forms of the action URLs."""
+    app.add_url_rule("/cashier/<seller_id>", view_func=admin_required(set_cashier_role), methods=["POST"])
     for view in (list_seller_actions, list_seller_checkin, list_seller_info):
         app.add_url_rule(f"/{view.__name__}", view_func=admin_required(view))
 
@@ -32,7 +33,7 @@ def list_seller_actions():
 
     with database_connection() as conn:
         cur = conn.cursor()
-        sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
+        sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id, is_cashier FROM sellers
                  LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
         cur.execute(sql)
         result = cur.fetchall()
@@ -146,7 +147,7 @@ def make_admin(seller_id=None):
     with database_connection() as conn:
         cur = conn.cursor()
         if seller_id:
-            make_admin_sql = "UPDATE sellers SET isAdmin = 'yes'  WHERE seller_id=?"
+            make_admin_sql = "UPDATE sellers SET isAdmin = 'yes', is_cashier = 0 WHERE seller_id=?"
             cur.execute(make_admin_sql, [seller_id])
     return redirect(url_for('list_seller_actions'))
 
@@ -168,3 +169,16 @@ def demote_admin(seller_id=None):
                 (seller_id, actor_id, actor_id),
             )
     return redirect(url_for('list_seller_actions'))
+
+
+
+def set_cashier_role(seller_id):
+    role = request.form.get("cashier")
+    if role not in {"0", "1"}:
+        abort(400)
+    with database_connection() as conn:
+        conn.execute(
+            "UPDATE sellers SET is_cashier = ? WHERE seller_id = ? AND COALESCE(isAdmin, 'no') <> 'yes'",
+            (int(role), seller_id),
+        )
+    return redirect(url_for("list_seller_actions"))

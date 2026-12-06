@@ -17,7 +17,7 @@ def test_new_database_gets_defaults_but_no_credentials(tmp_path):
     migrations.migrate_database(app)
 
     with database_connection(app) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone() == (2,)
+        assert conn.execute("PRAGMA user_version").fetchone() == (len(migrations._MIGRATIONS),)
         assert conn.execute("SELECT COUNT(*) FROM sellers").fetchone() == (0,)
         assert conn.execute("SELECT registration_open FROM auction_info").fetchall() == [("no",)]
         assert conn.execute("SELECT COUNT(*) FROM used_types WHERE is_auction = 1").fetchone() == (6,)
@@ -58,7 +58,7 @@ def test_pre_versioned_database_preserves_partial_schema_and_rows(database, exis
     migrations.migrate_database(app)
     migrations.migrate_database(app)
 
-    assert query("PRAGMA user_version") == [(2,)]
+    assert query("PRAGMA user_version") == [(len(migrations._MIGRATIONS),)]
     assert query("SELECT obj_id, plain_name, payment_id FROM posts ORDER BY obj_id") == [
         (101, "Auktionspost", None), (102, "Fastprispost", None)
     ]
@@ -88,7 +88,7 @@ def test_failed_migration_rolls_back_schema_and_version(tmp_path, monkeypatch):
 
     migrations.migrate_database(app)
     with database_connection(app) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone() == (2,)
+        assert conn.execute("PRAGMA user_version").fetchone() == (len(migrations._MIGRATIONS),)
 
 
 EVENT_FORM = {
@@ -144,7 +144,7 @@ def test_create_event_resets_data_and_preserves_schema_and_preferences(client, l
     assert query("SELECT post_id FROM display_state") == [(None,)]
     assert query("SELECT * FROM printers") == [("paper", "test-printer")]
     assert query("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name") == schema
-    assert query("PRAGMA user_version") == [(2,)]
+    assert query("PRAGMA user_version") == [(len(migrations._MIGRATIONS),)]
 
 
 def test_create_event_rolls_back_old_data_when_admin_insert_fails(client, login, database):

@@ -6,14 +6,15 @@ from flask import flash, jsonify, render_template, request
 from flask_login import current_user
 
 from database import database_connection
+from sales_permissions import sales_required
 
 
 def register_routes(app, admin_required):
     """Register sales views with their existing URLs and endpoint names."""
     for view in (display_two, display_two_next, display_one):
         app.add_url_rule(f"/{view.__name__}", view_func=admin_required(view))
-    app.add_url_rule("/auktion", view_func=admin_required(auction), methods=["GET", "POST"])
-    app.add_url_rule("/loppis", view_func=admin_required(flea_market), methods=["GET", "POST"])
+    app.add_url_rule("/auktion", view_func=sales_required(auction), methods=["GET", "POST"])
+    app.add_url_rule("/loppis", view_func=sales_required(flea_market), methods=["GET", "POST"])
 
     app.add_url_rule("/json_get_type/<type_nr>", view_func=json_get_type)
     app.add_url_rule("/json/<post_id>", view_func=get_json)

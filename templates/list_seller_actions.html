@@ -21,7 +21,7 @@
                 <th data-sort="none">Resultat print</th>
                 <th data-sort="none">Lösenord</th>
                 <th data-sort="none">Ta bort</th>
-                <th data-sort="none">Admin</th>
+                <th data-sort="none">Behörighet</th>
             </tr>
             </thead>
             <tbody>
@@ -52,6 +52,11 @@
                             {% endif %}
                         {% else %}
                             <a class="btn btn-sm btn-success" href="{{ url_for('make_admin') }}/{{ row[6] }}"><i class="fa fa-arrow-up" aria-hidden="true"></i> Gör admin</a>
+                            <form method="post" class="d-inline" action="{{ url_for('set_cashier_role', seller_id=row[6]) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary" name="cashier" value="{{ 0 if row[9] else 1 }}">
+                                    {{ 'Ta bort Kassa' if row[9] else 'Gör Kassa' }}
+                                </button>
+                            </form>
                         {% endif %}
                     </td>
                 </tr>
