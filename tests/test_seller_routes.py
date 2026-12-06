@@ -63,3 +63,29 @@ def test_seller_lists_and_closing(client, login, database):
         assert query("SELECT is_closed FROM posts WHERE seller_id = 2 ORDER BY obj_id") == [
             (closed,), (closed,)
         ]
+
+
+def test_revoke_admin_removes_access_in_existing_session(app, client, login, database):
+    _, query = database
+    query("UPDATE sellers SET seller_id = 12 WHERE seller_id = 2")
+    other = app.test_client()
+    credentials = {"username": "seller@example.invalid", "password": "synthetic-password"}
+
+    assert login("admin").status_code == 302
+    assert client.get("/make_admin/12").status_code == 302
+    assert query("SELECT isAdmin FROM sellers WHERE seller_id = 12") == [("yes",)]
+    assert other.post("/login", data=credentials).status_code == 302
+    assert other.get("/list_seller_actions").status_code == 200
+    assert b'href="/demote_admin/12"' in client.get("/list_seller_actions").data
+
+    assert client.get("/demote_admin/12").status_code == 302
+    assert query("SELECT isAdmin FROM sellers WHERE seller_id = 12") == [("no",)]
+    assert other.get("/list_seller_actions").location == "/"
+    assert b'href="/make_admin/12"' in client.get("/list_seller_actions").data
+
+
+def test_last_admin_cannot_revoke_own_access(client, login, database):
+    _, query = database
+    login("admin")
+    assert client.get("/demote_admin/1").status_code == 302
+    assert query("SELECT isAdmin FROM sellers WHERE seller_id = 1") == [("yes",)]

@@ -1,6 +1,7 @@
 """Seller administration routes for the auction application."""
 
 from flask import redirect, render_template, request, url_for
+from flask_login import current_user
 
 from database import database_connection
 
@@ -151,12 +152,19 @@ def make_admin(seller_id=None):
 
 
 def demote_admin(seller_id=None):
-    """
-    Makes a admin basic seller
-    """
-    with database_connection() as conn:
-        cur = conn.cursor()
-        if seller_id:
-            make_admin_sql = "UPDATE sellers SET isAdmin = 'no'  WHERE seller_id=?"
-            cur.execute(make_admin_sql, seller_id)
+    """Revoke another seller's administrator role."""
+    if seller_id:
+        actor_id = current_user.get_id()
+        with database_connection() as conn:
+            conn.execute(
+                """
+                UPDATE sellers
+                SET isAdmin = 'no'
+                WHERE seller_id = ? AND seller_id <> ?
+                  AND EXISTS (
+                      SELECT 1 FROM sellers WHERE seller_id = ? AND isAdmin = 'yes'
+                  )
+                """,
+                (seller_id, actor_id, actor_id),
+            )
     return redirect(url_for('list_seller_actions'))
