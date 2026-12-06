@@ -8,6 +8,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT, TA_CENTER, TA_JUSTIFY
 from reportlab.lib.styles import ParagraphStyle
 import os
+from xml.sax.saxutils import escape
 
 from PdfLine import LeftLine, CenterLine
 
@@ -50,6 +51,14 @@ class Receipt(object):
         # h2 = styles["h2"]
         # h3 = styles["h3"]
         title = styles["title"]
+        seller_heading = ParagraphStyle(
+            name="SellerHeading",
+            parent=title,
+            fontName="Helvetica-Bold",
+            fontSize=26,
+            leading=30,
+            spaceAfter=5 * mm,
+        )
 
         # Make a right aligned paragraph style
         styles.add(ParagraphStyle(name='RightAlign', alignment=TA_RIGHT))
@@ -67,7 +76,7 @@ class Receipt(object):
 
         for seller in data:
             seller_id = seller[0]
-            seller_name = seller[1]
+            seller_name = escape(seller[1] or "")
             seller_association = seller[2]
             seller_phone = seller[3]
             registered_nr_posts = seller[4]
@@ -77,7 +86,6 @@ class Receipt(object):
             extra_label_fee = float(seller[8] if len(seller) > 8 else 0)
             fee_value = int(extra_label_fee) if extra_label_fee.is_integer() else extra_label_fee
             data2 = [[u'Inlämningsnummer:', str(seller_id[0])],
-                     [u'Namn:', seller_name],
                      [u'Förening:', seller_association],
                      [u'Telefon:', seller_phone],
                      [u'Antal registrerade poster:', str(registered_nr_posts)],
@@ -89,6 +97,7 @@ class Receipt(object):
 
             # Start page 1 sellers receipt
 
+            story.append(Paragraph(seller_name, seller_heading))
             story.append(im)
             p = Paragraph(u"Inlämningskvitto", title)
             story.append(p)
@@ -111,10 +120,11 @@ class Receipt(object):
             story.append(PageBreak())
 
             # Start page 2 association receipt
+            story.append(Paragraph(seller_name, seller_heading))
             story.append(im)
             p = Paragraph(u"{}:s kopia".format(self.Association_short_name), normal_right)
             story.append(p)
-            story.append(Spacer(1, 10 * mm))
+            story.append(Spacer(1, 5 * mm))
             p = Paragraph(u"Inlämningskvitto", title)
             story.append(p)
             p = Paragraph(self.event_name, title)
@@ -123,7 +133,7 @@ class Receipt(object):
             story.append(p)
             line = LeftLine(doc.width)
             story.append(line)
-            story.append(Spacer(1, 10 * mm))
+            story.append(Spacer(1, 5 * mm))
 
             t2 = Table(data2)  #, colWidths=(20 * mm, 20 * mm, 100 * mm, 20 * mm, 20 * mm))  # column width
             t2.setStyle(TableStyle([('ALIGN', (0, 0), (0, 5), "RIGHT")]))
@@ -141,13 +151,13 @@ class Receipt(object):
             p = Paragraph(u"Om köparen upptäcker att oärlighet i ovanstående har skett riktas ersättningskrav mot säljaren och inte mot förmedlaren {}. {} är efter förmåga behjälpliga vid oenighet.".format(self.Association, self.Association), normal)
             story.append(p)
 
-            story.append(Spacer(1, 10 * mm))
+            story.append(Spacer(1, 5 * mm))
             p = Paragraph(u"Undertecknad accepterar ovanstående.", normal)
             story.append(p)
-            story.append(Spacer(1, 10 * mm))
+            story.append(Spacer(1, 5 * mm))
             p = Paragraph(u"{} {}".format(self.event_city, self.event_date), normal_center)
             story.append(p)
-            story.append(Spacer(1, 20 * mm))
+            story.append(Spacer(1, 14 * mm))
             line = CenterLine(200, doc.width / 2)
             story.append(line)
             p = Paragraph(u"{}".format(seller_name), normal_center)
