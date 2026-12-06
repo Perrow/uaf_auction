@@ -39,14 +39,15 @@ def index():
 
     with database_connection(app=app) as conn:
         cur = conn.cursor()
-        cur.execute("SELECT hosting_association, event_name, date, description from auction_info")
+        cur.execute("SELECT hosting_association, event_name, date, description, max_registered_posts FROM auction_info")
         auction_info = cur.fetchone()
         club_name = auction_info[0]
         event_name = auction_info[1]
         event_date = auction_info[2]
         event_description = auction_info[3]
+        max_auction_posts = auction_info[4]
 
-    return render_template('index.html', event_name=event_name, club_name=club_name, event_date=event_date, event_description=event_description)
+    return render_template('index.html', event_name=event_name, club_name=club_name, event_date=event_date, event_description=event_description, max_auction_posts=max_auction_posts)
 
 
     # return redirect(url_for('list_my_posts'))
