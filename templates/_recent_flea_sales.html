@@ -1,0 +1,12 @@
+{% if recent_sales %}
+    <ul class="list-group list-group-flush">
+        {% for post_id, name, price, sold_at in recent_sales %}
+            <li class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2">
+                <span class="text-break"><strong>#{{ post_id }}</strong> {{ name }}</span>
+                <span class="text-nowrap">{{ "%.2f"|format(price|float)|replace(".", ",") }} kr{% if sold_at %} · {{ sold_at }}{% endif %}</span>
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p class="text-body-secondary mb-0">Inga varor har sålts i loppiskassan ännu.</p>
+{% endif %}

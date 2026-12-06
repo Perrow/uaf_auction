@@ -14,7 +14,7 @@ from event_routes import is_registration_open
 
 
 _CASHIER_ENDPOINTS = {
-    "auction", "flea_market", "get_json", "display_state_api", "swish_qr_image",
+    "auction", "flea_market", "recent_flea_sales_view", "get_json", "display_state_api", "swish_qr_image",
     "static", "login", "logout",
 }
 

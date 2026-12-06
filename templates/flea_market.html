@@ -152,9 +152,16 @@
     </div>
 </div>
 {% endif %}
+<section class="container mb-4" aria-labelledby="recent-flea-sales-title">
+    <h2 class="h5" id="recent-flea-sales-title">Senast sålt i loppiskassan</h2>
+    <div id="recent-flea-sales" data-refresh-url="{{ url_for('recent_flea_sales_view') }}">
+        {% include "_recent_flea_sales.html" %}
+    </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
+    <script defer src="{{ url_for('static', filename='js/recent_flea_sales.js') }}"></script>
     {{ super() }}
     <script src="{{ url_for('static', filename='js/flea_market.js') }}"></script>
     <script>
