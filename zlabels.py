@@ -227,6 +227,24 @@ class ZLabels(object):
         else:
             return text
 
+    def _draw_fixed_price(self, canvas, center_x, baseline_y, price):
+        amount = str(int(price))
+        currency = " kr"
+        available_width = self.left_margin - 1.5 * mm
+        currency_width = shapes.stringWidth(currency, self.bold_font, 7)
+        amount_size = 11
+        amount_width = shapes.stringWidth(amount, self.bold_font, amount_size)
+        if amount_width + currency_width > available_width:
+            amount_size *= (available_width - currency_width) / amount_width
+            amount_width = available_width - currency_width
+
+        text = canvas.beginText(center_x - (amount_width + currency_width) / 2, baseline_y)
+        text.setFont(self.bold_font, amount_size)
+        text.textOut(amount)
+        text.setFont(self.bold_font, 7)
+        text.textOut(currency)
+        canvas.drawText(text)
+
     def make_pdf(self, data, debug=False):
         """
         Make the label pdf
@@ -353,10 +371,14 @@ class ZLabels(object):
                 left_column_center = label_x_left + self.left_margin / 2 + left_content_offset
                 canvas.setFont(self.font, 7)
                 if post_type == "fixed_price":
-                    canvas.drawCentredString(left_column_center, label_y_top - self.row_height * 6, u"Fastpris")
+                    fixed_price_center = label_x_left + self.left_margin / 2
+                    canvas.drawCentredString(fixed_price_center, label_y_top - self.row_height * 6, u"Fastpris")
                     if post_fixed_price is not None and len(str(post_fixed_price)) > 0:
-                        canvas.setFont(self.bold_font, 7)
-                        canvas.drawCentredString(left_column_center, label_y_top - self.row_height * 6 - 2.5 * mm, "{} kr".format(int(post_fixed_price)))
+                        self._draw_fixed_price(
+                            canvas, fixed_price_center,
+                            label_y_top - self.row_height * 6 - 5.2 * mm,
+                            post_fixed_price,
+                        )
                 if post_type == "auction":
                     canvas.drawCentredString(left_column_center, label_y_top - self.row_height * 6, u"Auktion")
                     if post_min_price is not None and len(str(post_min_price)) > 0:
