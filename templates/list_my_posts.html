@@ -21,6 +21,12 @@
         {% endif %}
     </div>
 
+    {% if data %}
+        <p class="text-body-secondary">
+            Klicka på en etikettbild för att se hur etiketten kommer att se ut.
+        </p>
+    {% endif %}
+
     {% set overflow = namespace(post_ids=[]) %}
     {% for row in data %}
         {% if label_description_overflows(row[1], row[2], row[5]) and not post_extra_label_fits(row[0]) %}
@@ -63,7 +69,7 @@
                                 <img src="{{ preview_url }}"
                                      alt="Etikett för post {{ row[0] }}"
                                      class="label-preview-image {% if description_overflow %}border border-3 border-danger rounded{% endif %}"
-                                     style="height: 42px; width: auto; cursor: zoom-in;">
+                                     style="height: 42px; width: auto;">
                                 {% if post_has_extra_label(row[0]) %}
                                     <img src="{{ url_for('static', filename='img/extra_label_overlay.png') }}"
                                          class="label-extra-overlay"
@@ -140,7 +146,7 @@
                                 <img src="{{ preview_url }}"
                                      alt="Etikett för post {{ row[0] }}"
                                      class="label-preview-image {% if description_overflow %}border border-3 border-danger rounded{% endif %}"
-                                     style="height: 60px; width: auto; cursor: zoom-in;">
+                                     style="height: 60px; width: auto;">
                                 {% if post_has_extra_label(row[0]) %}
                                     <img src="{{ url_for('static', filename='img/extra_label_overlay.png') }}"
                                          class="label-extra-overlay"
