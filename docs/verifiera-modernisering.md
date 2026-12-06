@@ -1,0 +1,25 @@
+# Verifiering på testsiten
+
+Använd en kopia med syntetiska data eller en särskild testdatabas. Kör `python -m pytest -q` från den commit som ska driftsättas och spara testresultatet.
+
+- Starta genom serverns WSGI-ingång. Öppna startsidan, logga in som säljare och administratör och kontrollera vilka sidor respektive konto når.
+- Registrera och redigera en auktionspost och en fastprispost. Kontrollera säljarlistan, incheckningen och vyn Alla poster.
+- Stäng föranmälan. Kontrollera vad säljaren kan göra och att administratören fortfarande kan redigera poster och använda inlämning, kassa, displayer och rapporter.
+- Förhandsvisa en vanlig etikett och en extraetikett. Jämför med etikett-PDF. Skriv ut ett provark på testskrivaren och verifiera arkets placering, text och streckkod.
+- Öppna auktionsvyn och både huvud- och nästa-displayen. Testa postuppslag och registrera en syntetisk auktionsförsäljning. Kontrollera senaste försäljningen på displayen.
+- Testa kassans streckkodsläsare och tangentkommandon. Kontrollera den genererade Swish-QR-koden med ett testnummer och avbryt innan en betalning görs.
+- Kontrollera inlämningskvitto, ekonomirapport och betalningsrapport med syntetiska belopp och etikettavgifter.
+- Verifiera att kopian av en äldre databas behåller poster och säljare vid uppgraderingen. Starta sedan om appen en gång till och kontrollera att data är oförändrade.
+
+# Kontrollista före framtida produktionsdriftsättning
+
+- Fastställ commit och testresultat för releasekandidaten. Utför den manuella verifieringen först på testsiten.
+- Säkerhetskopiera produktionsdatabasen och konfigurationen och verifiera att kopian kan återläsas. Förbered återställning av kod, konfiguration och databas tillsammans.
+- Kontrollera att WSGI-filen laddar `application.get_application()` och att kodkatalogen är tillgänglig vid import. Vid serverlokal WSGI behövs en engångsändring. Repositoryts `uaf.wsgi` innehåller den nya startvägen.
+- Kontrollera den konfigurerade SQLite-sökvägen, rättighet att skriva till filen och dess katalog, samt att webbservern använder rätt Pythonmiljö och applikationsberoenden.
+- Planera övergången till en tid utan försäljning eller registrering. Stoppa den gamla appen före första uppstart med den nya koden så att skrivningar inte pågår under bytet.
+- Efter uppstart, verifiera loggar, schemaversion, inloggning och ett läsprov av befintliga poster. Vid återställning behöver försäljningar som registrerats efter säkerhetskopian hanteras innan databasen ersätts.
+
+# Framtida integration i master
+
+Öppna en PR från `modernisering` till `master` när releasekandidaten är godkänd. Kontrollera aktuellt grenläge och kör Actions på PR:ens sammanförda kod. Länka de färdigimplementerade ärendena med `Closes #NNN` i den PR:en så att GitHub kan stänga dem vid merge till standardbranchen. Produktionsdriftsättning beslutas separat.
