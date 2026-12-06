@@ -212,15 +212,6 @@ thead .sorting_desc {
     display: block;
 }
 
-.label-extra-overlay {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: fill;
-    pointer-events: none;
-}
-
 #seller_table [data-seller-row] {
     cursor: pointer;
 }

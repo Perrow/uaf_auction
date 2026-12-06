@@ -64,19 +64,17 @@
                                     data-extra-preview-url="{{ url_for('extra_label_preview_image', post_id=row[0]) }}"
                                 {% endif %}
                                 data-post-id="{{ row[0] }}"
-                                aria-label="Visa alla etiketter för post {{ row[0] }}">
+                                aria-label="{% if post_has_extra_label(row[0]) %}Visa två etiketter för post {{ row[0] }}{% else %}Visa alla etiketter för post {{ row[0] }}{% endif %}">
                             <span class="label-preview-stack">
                                 <img src="{{ preview_url }}"
                                      alt="Etikett för post {{ row[0] }}"
                                      class="label-preview-image {% if description_overflow %}border border-3 border-danger rounded{% endif %}"
                                      style="height: 42px; width: auto;">
-                                {% if post_has_extra_label(row[0]) %}
-                                    <img src="{{ url_for('static', filename='img/extra_label_overlay.png') }}"
-                                         class="label-extra-overlay"
-                                         alt=""
-                                         aria-hidden="true">
-                                {% endif %}
+
                             </span>
+                            {% if post_has_extra_label(row[0]) %}
+                                <span class="badge text-bg-primary d-table mx-auto mt-1">2 etiketter</span>
+                            {% endif %}
                         </button>
 
                         <div class="flex-grow-1 min-w-0">
@@ -141,19 +139,17 @@
                                     data-extra-preview-url="{{ url_for('extra_label_preview_image', post_id=row[0]) }}"
                                 {% endif %}
                                 data-post-id="{{ row[0] }}"
-                                aria-label="Visa alla etiketter för post {{ row[0] }}">
+                                aria-label="{% if post_has_extra_label(row[0]) %}Visa två etiketter för post {{ row[0] }}{% else %}Visa alla etiketter för post {{ row[0] }}{% endif %}">
                             <span class="label-preview-stack">
                                 <img src="{{ preview_url }}"
                                      alt="Etikett för post {{ row[0] }}"
                                      class="label-preview-image {% if description_overflow %}border border-3 border-danger rounded{% endif %}"
                                      style="height: 60px; width: auto;">
-                                {% if post_has_extra_label(row[0]) %}
-                                    <img src="{{ url_for('static', filename='img/extra_label_overlay.png') }}"
-                                         class="label-extra-overlay"
-                                         alt=""
-                                         aria-hidden="true">
-                                {% endif %}
+
                             </span>
+                            {% if post_has_extra_label(row[0]) %}
+                                <span class="badge text-bg-primary d-table mx-auto mt-1">2 etiketter</span>
+                            {% endif %}
                         </button>
                     </td>
                     <td>{{ row[1] }}</td>
