@@ -14,56 +14,12 @@ from post_registration import should_register_post
 import zlabels
 
 
-def _ensure_schema(conn):
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS extra_labels (
-            post_id INTEGER PRIMARY KEY,
-            text TEXT NOT NULL,
-            fee REAL NOT NULL DEFAULT 0,
-            fee_locked INTEGER NOT NULL DEFAULT 1
-        )
-        """
-    )
-
-    extra_label_columns = {
-        row[1] for row in conn.execute("PRAGMA table_info(extra_labels)")
-    }
-    if "fee" not in extra_label_columns:
-        conn.execute(
-            "ALTER TABLE extra_labels ADD COLUMN fee REAL NOT NULL DEFAULT 0"
-        )
-        extra_label_columns.add("fee")
-
-    auction_info_columns = {
-        row[1] for row in conn.execute("PRAGMA table_info(auction_info)")
-    }
-    if auction_info_columns and "extra_label_fee" not in auction_info_columns:
-        conn.execute(
-            "ALTER TABLE auction_info ADD COLUMN extra_label_fee REAL NOT NULL DEFAULT 0"
-        )
-
-    if "fee_locked" not in extra_label_columns:
-        conn.execute(
-            "ALTER TABLE extra_labels ADD COLUMN fee_locked INTEGER NOT NULL DEFAULT 0"
-        )
-        row = conn.execute(
-            "SELECT COALESCE(extra_label_fee, 0) FROM auction_info LIMIT 1"
-        ).fetchone()
-        current_fee = float(row[0]) if row else 0.0
-        conn.execute(
-            "UPDATE extra_labels SET fee = ?, fee_locked = 1 WHERE fee_locked = 0",
-            [current_fee],
-        )
-
-
 def _label_generator():
     generator = getattr(g, "_extra_label_generator", None)
     if generator is not None:
         return generator
 
     with database_connection() as conn:
-        _ensure_schema(conn)
         row = conn.execute("SELECT label_type, border FROM label_type").fetchone()
 
     label_type = zlabels.ZLabels.without_margins_24
@@ -90,7 +46,6 @@ def _current_extra_label_fee(conn=None):
         with database_connection() as connection:
             return _current_extra_label_fee(connection)
 
-    _ensure_schema(conn)
     row = conn.execute(
         "SELECT COALESCE(extra_label_fee, 0) FROM auction_info LIMIT 1"
     ).fetchone()
@@ -118,7 +73,6 @@ def _post_ids_with_extra_labels():
         return cached
 
     with database_connection() as conn:
-        _ensure_schema(conn)
         cached = {row[0] for row in conn.execute("SELECT post_id FROM extra_labels")}
 
     g._extra_label_post_ids = cached
@@ -137,7 +91,6 @@ def _extra_label_fits(post_id):
         return cache[post_id]
 
     with database_connection() as conn:
-        _ensure_schema(conn)
         row = conn.execute(
             "SELECT text FROM extra_labels WHERE post_id = ?",
             [post_id],
@@ -156,7 +109,6 @@ def _wrap_registration_view(original_view, is_admin):
 
         seller_id = request.form.get("seller_select") if is_admin else current_user.get_id()
         with database_connection() as conn:
-            _ensure_schema(conn)
             row = conn.execute(
                 "SELECT COALESCE(MAX(obj_id), 0) FROM posts WHERE seller_id = ?",
                 [seller_id],
@@ -170,7 +122,6 @@ def _wrap_registration_view(original_view, is_admin):
         response = original_view(*args, **kwargs)
 
         with database_connection() as conn:
-            _ensure_schema(conn)
             created_ids = [
                 row[0]
                 for row in conn.execute(
@@ -232,7 +183,6 @@ def _wrap_edit_view(original_view):
 
         if post_id:
             with database_connection() as conn:
-                _ensure_schema(conn)
                 if request.form.get("extra_label"):
                     text = _overflow_text(
                         request.form.get("sciname", ""),
@@ -256,24 +206,8 @@ def _wrap_edit_view(original_view):
     return wrapped
 
 
-def _wrap_create_event(original_view):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        response = original_view(*args, **kwargs)
-
-        if request.method == "POST":
-            with database_connection() as conn:
-                _ensure_schema(conn)
-                conn.execute("DELETE FROM extra_labels")
-
-        return response
-
-    return wrapped
-
-
 def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
     with database_connection() as conn:
-        _ensure_schema(conn)
         cur = conn.cursor()
 
         cur.execute("SELECT event_name, date FROM auction_info")
@@ -358,10 +292,7 @@ def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
 
 
 def register_routes(app):
-    """Register storage, form hooks and PDF support for extra labels."""
-    with database_connection(app=app) as conn:
-        _ensure_schema(conn)
-
+    """Register form hooks and PDF support for extra labels."""
     app.jinja_env.globals["post_has_extra_label"] = (
         lambda post_id: int(post_id) in _post_ids_with_extra_labels()
     )
@@ -384,11 +315,6 @@ def register_routes(app):
         if "edit_post" in app.view_functions:
             app.view_functions["edit_post"] = _wrap_edit_view(
                 app.view_functions["edit_post"]
-            )
-
-        if "create_event" in app.view_functions:
-            app.view_functions["create_event"] = _wrap_create_event(
-                app.view_functions["create_event"]
             )
 
         app.config["_EXTRA_LABEL_VIEWS_WRAPPED"] = True

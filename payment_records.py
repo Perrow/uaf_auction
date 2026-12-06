@@ -13,40 +13,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 
-PAYMENT_TABLE = 'payments'
-PAYMENT_ID_COLUMN = 'payment_id'
 SESSION_KEY = 'pending_flea_market_payment'
-
-
-def _table_columns(cur, table_name):
-    cur.execute('PRAGMA table_info({})'.format(table_name))
-    return [row[1] for row in cur.fetchall()]
-
-
-def ensure_schema(conn):
-    """Create the payment schema and migrate an existing posts table."""
-    cur = conn.cursor()
-    cur.execute(
-        '''
-        CREATE TABLE IF NOT EXISTS payments (
-            payment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            reference TEXT NOT NULL UNIQUE,
-            amount NUMERIC NOT NULL,
-            created_at TEXT NOT NULL,
-            confirmed_at TEXT
-        )
-        '''
-    )
-
-    cur.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'posts'"
-    )
-    if cur.fetchone() is not None:
-        if PAYMENT_ID_COLUMN not in _table_columns(cur, 'posts'):
-            cur.execute('ALTER TABLE posts ADD COLUMN payment_id INTEGER')
-        cur.execute(
-            'CREATE INDEX IF NOT EXISTS idx_posts_payment_id ON posts(payment_id)'
-        )
 
 
 def _timestamp(now=None):
@@ -112,7 +79,6 @@ def create_pending_payment(amount):
     now = datetime.datetime.now()
     year = now.strftime('%Y')
     with database_connection(timeout=30, immediate=True) as conn:
-        ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
             '''
@@ -169,7 +135,6 @@ def _confirm_flea_market_payment(payment_id, expected_signature):
     sold_by = current_user.get_id()
 
     with database_connection(timeout=30, immediate=True) as conn:
-        ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
             'SELECT reference, amount, confirmed_at FROM payments WHERE payment_id = ?',
@@ -225,7 +190,6 @@ def payment_report():
         return redirect(url_for('index'))
 
     with database_connection(timeout=30) as conn:
-        ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
             '''
@@ -276,27 +240,8 @@ def _wrap_flea_market(original_view):
     return wrapped
 
 
-def _wrap_create_event(original_view):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        response = original_view(*args, **kwargs)
-
-        if request.method == 'POST' and current_user.is_authenticated and current_user.is_admin:
-            with database_connection(timeout=30) as conn:
-                ensure_schema(conn)
-                conn.execute('DELETE FROM payments')
-            session.pop(SESSION_KEY, None)
-
-        return response
-
-    return wrapped
-
-
 def register_routes(app):
-    """Migrate the database and attach payment handling to existing routes."""
-    with app.app_context():
-        with database_connection(app=app, timeout=30) as conn:
-            ensure_schema(conn)
+    """Attach payment handling to existing routes."""
 
     if 'payment_report' not in app.view_functions:
         app.add_url_rule(
@@ -313,9 +258,4 @@ def register_routes(app):
         app.view_functions['flea_market'] = _wrap_flea_market(
             app.view_functions['flea_market']
         )
-    if 'create_event' in app.view_functions:
-        app.view_functions['create_event'] = _wrap_create_event(
-            app.view_functions['create_event']
-        )
-
     app.config['_PAYMENT_RECORDS_VIEWS_WRAPPED'] = True

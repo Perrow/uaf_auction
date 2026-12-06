@@ -12,7 +12,7 @@ from flask import make_response
 from flask import send_file
 import bcrypt
 from flask_login import LoginManager, login_required, login_user, logout_user, current_user  # , UserMixin
-from flask import Flask, request, abort, redirect, url_for, render_template, flash  #, Response
+from flask import Flask, request, abort, redirect, url_for, render_template, flash, session  #, Response
 from functools import wraps
 import smtplib
 from email.mime.text import MIMEText
@@ -28,6 +28,7 @@ import list_shorter
 import make_economic_report_pdf
 import make_wall_list_pdf
 import make_clerk_receipt_pdf
+from payment_records import SESSION_KEY as PAYMENT_SESSION_KEY
 
 
 __author__ = 'Kristian Persson'
@@ -929,34 +930,34 @@ def create_event():
         encrypted_password = bcrypt.hashpw(admin_password.encode("utf-8"), salt)
         admin_data = [admin_name, admin_address, admin_email, admin_phone, admin_aquarium_club, "yes", encrypted_password, time.strftime("%Y-%m-%d %H:%M:%S"), admin_accept_cookies, admin_accept_database, "no", "no"]
 
-        with database_connection(app=app) as conn:
+        with database_connection(app=app, immediate=True) as conn:
             cur = conn.cursor()
-
-            cur.execute("DROP TABLE IF EXISTS sellers")
-            cur.execute("DROP TABLE IF EXISTS posts")
-            cur.execute("DROP TABLE IF EXISTS used_types")
-            cur.execute("DROP TABLE IF EXISTS auction_info")
-
-            cur.execute('CREATE TABLE auction_info (type_id INTEGER PRIMARY KEY, hosting_association TEXT, hosting_association_abrv TEXT, city TEXT, event_name TEXT, year TEXT, date TEXT, commission INT, description TEXT, registration_open TEXT, extra_label_fee REAL NOT NULL DEFAULT 0)')
-            cur.execute('CREATE TABLE sellers (seller_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT TEXT, address TEXT, email TEXT, phone TEXT, aquarium_club TEXT, password TEXT, isAdmin TEXT, time_stamp TEXT, accepts_cookies TEXT, accepts_database TEXT, has_checked_in TEXT, is_closed TEXT)')
-            cur.execute('CREATE TABLE posts (obj_id INTEGER PRIMARY KEY AUTOINCREMENT, seller_id INTEGER, scientific_name TEXT, plain_name TEXT, quantity INTEGER, description TEXT, type TEXT, minimum_price FLOAT, fixed_price FLOAT, sold_price FLOAT, sold_on TEXT, sold_by TEXT, time_stamp_registration TEXT, time_stamp_sold TEXT, label_printed TEXT, is_checked_in TEXT, is_closed TEXT)')
-            # cur.execute('CREATE TABLE sellers (seller_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT TEXT, address TEXT, email TEXT, phone TEXT, aquarium_club TEXT, password TEXT, isAdmin TEXT, time_stamp TEXT, accepts_cookies TEXT, accepts_database TEXT)')
-            # cur.execute('CREATE TABLE posts (obj_id INTEGER PRIMARY KEY AUTOINCREMENT, seller_id INTEGER, scientific_name TEXT, plain_name TEXT, quantity INTEGER, description TEXT, type TEXT, minimum_price FLOAT, fixed_price FLOAT, sold_price FLOAT, sold_on TEXT, sold_by TEXT, time_stamp_registration TEXT, time_stamp_sold TEXT, label_printed TEXT)')
-            cur.execute('CREATE TABLE used_types (type_id INTEGER PRIMARY KEY, description TEXT, sale_type TEXT, scientific_name_obligatory TEXT, display_scientific_name_input TEXT)')
+            event_tables = (
+                "extra_labels", "password_reset_tokens", "email_confirmation_tokens",
+                "seller_email_confirmation", "posts", "payments", "sellers",
+                "used_types", "auction_info",
+            )
+            for table in event_tables:
+                cur.execute(f"DELETE FROM {table}")
+            cur.execute("DELETE FROM sqlite_sequence WHERE name IN ('sellers', 'posts')")
+            cur.execute(
+                """INSERT INTO display_state (id, post_id, updated_at)
+                   VALUES (1, NULL, ?)
+                   ON CONFLICT(id) DO UPDATE SET post_id = NULL, updated_at = excluded.updated_at""",
+                [time.strftime("%Y-%m-%d %H:%M:%S")],
+            )
 
             auction_info = [hosting_association, hosting_association_abrv, city, event_name, year, date, commission, event_description, extra_label_fee]
             cur.execute("INSERT INTO auction_info (hosting_association, hosting_association_abrv, city, event_name, year, date, commission, description, extra_label_fee) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)", auction_info)
 
-            # cur.execute("SELECT type_id, description, sale_type FROM all_types WHERE type_id=?", selected_types)
-            sql = "SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input FROM all_types WHERE type_id in ({})".format(", ".join(["?"] * len(selected_types)))
+            sql = "SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input, is_auction FROM all_types WHERE type_id in ({})".format(", ".join(["?"] * len(selected_types)))
             cur.execute(sql, selected_types)
             selected_types_data = cur.fetchall()
-            cur.executemany("INSERT INTO used_types (type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input) VALUES(?, ?, ?, ?, ?)", selected_types_data)
+            cur.executemany("INSERT INTO used_types (type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input, is_auction) VALUES(?, ?, ?, ?, ?, ?)", selected_types_data)
 
             cur.execute("INSERT INTO sellers (name, address, email, phone, aquarium_club, isAdmin, password, time_stamp, accepts_cookies, accepts_database, has_checked_in, is_closed) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", admin_data)
-            conn.commit()
-
-            flash("Ny databas skapad.")
+        session.pop(PAYMENT_SESSION_KEY, None)
+        flash("Ny databas skapad.")
         return render_template('index.html')
     else:
         with database_connection(app=app) as conn:
@@ -1006,18 +1007,18 @@ def edit_event():
 
         with database_connection(app=app) as conn:
             cur = conn.cursor()
-            cur.execute("SELECT registration_open FROM auction_info")
-            registration_open = cur.fetchone()[0]
+            cur.execute("SELECT registration_open, max_registered_posts FROM auction_info")
+            registration_open, max_registered_posts = cur.fetchone()
             cur.execute('DELETE FROM auction_info')
-            auction_info = [hosting_association, hosting_association_abrv, city, event_name, year, date, commission, event_description, registration_open, extra_label_fee]
+            auction_info = [hosting_association, hosting_association_abrv, city, event_name, year, date, commission, event_description, registration_open, extra_label_fee, max_registered_posts]
 
-            cur.execute("INSERT INTO auction_info (hosting_association, hosting_association_abrv, city, event_name, year, date, commission, description, registration_open, extra_label_fee) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", auction_info)
+            cur.execute("INSERT INTO auction_info (hosting_association, hosting_association_abrv, city, event_name, year, date, commission, description, registration_open, extra_label_fee, max_registered_posts) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", auction_info)
 
             cur.execute('DELETE FROM used_types')
-            sql = "SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input FROM all_types WHERE type_id in ({})".format(", ".join(["?"] * len(selected_types)))
+            sql = "SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input, is_auction FROM all_types WHERE type_id in ({})".format(", ".join(["?"] * len(selected_types)))
             cur.execute(sql, selected_types)
             selected_types_data = cur.fetchall()
-            cur.executemany("INSERT INTO used_types (type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input) VALUES(?, ?, ?, ?, ?)", selected_types_data)
+            cur.executemany("INSERT INTO used_types (type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input, is_auction) VALUES(?, ?, ?, ?, ?, ?)", selected_types_data)
 
             conn.commit()
 
