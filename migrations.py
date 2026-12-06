@@ -476,11 +476,19 @@ def _add_account_email_changes(conn):
     )
 
 
+def _event_scoped_numbering(conn):
+    configure_event_number_sequences(conn)
+    conn.execute("CREATE TABLE event_generation (id INTEGER PRIMARY KEY CHECK(id = 1), generation INTEGER NOT NULL)")
+    conn.execute("INSERT INTO event_generation VALUES (1, 1)")
+    for table in ("post_messages", "sale_corrections"):
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN event_generation INTEGER NOT NULL DEFAULT 0")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
     _add_digital_receipts, _add_post_messages, _add_account_email_changes,
-    configure_event_number_sequences,
+    _event_scoped_numbering,
 )
 
 
