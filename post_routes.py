@@ -6,6 +6,7 @@ from flask_login import current_user, login_required
 from admin_routes import send_email
 from database import database_connection
 from event_routes import is_registration_open
+from extra_labels import save_post_extra_label
 from post_permissions import can_manage_post
 from post_registration import register_posts
 
@@ -29,6 +30,10 @@ def register_routes(app, admin_required):
             app.add_url_rule(url, view_func=protected_view, methods=methods)
 
 
+def _selected_extra_label_indexes(row_count):
+    return {index for index in range(row_count) if request.form.get(f"extra_label_{index}")}
+
+
 def admin_register_many_posts():
     """
     Register many new post at the same time for another seller
@@ -46,7 +51,10 @@ def admin_register_many_posts():
 
         new_items = zip(scinames, popnames, descriptions, types, min_prices, fixed_prices)
         with database_connection() as conn:
-            register_posts(conn, seller_id, new_items, allow_unnamed=True)
+            register_posts(
+                conn, seller_id, new_items, allow_unnamed=True,
+                extra_label_indexes=_selected_extra_label_indexes(len(scinames)),
+            )
 
             flash("Posterna registrerade.")
 
@@ -88,11 +96,18 @@ def register_many_posts():
         # new_items = zip(scinames, popnames, quantity, descriptions, types, min_prices, fixed_prices)
 
         seller_id = current_user.get_id()
-        with database_connection() as conn:
-            nr_posts = register_posts(conn, seller_id, new_items, allow_unnamed=False)
+        with database_connection(immediate=True) as conn:
+            if not (current_user.is_admin or is_registration_open(conn)):
+                flash("Registreringen är stängd.")
+                return redirect(url_for("register_many_posts"))
 
-            flash("{} poster registrerade.".format(nr_posts))
-            send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
+            nr_posts = register_posts(
+                conn, seller_id, new_items, allow_unnamed=False,
+                extra_label_indexes=_selected_extra_label_indexes(len(scinames)),
+            )
+
+        flash("{} poster registrerade.".format(nr_posts))
+        send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
 
     # Fetch sale types from database, generate a select for the default sale type
     select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'
@@ -104,7 +119,10 @@ def register_many_posts():
             tempstr = '<option value="{}">{}</option>'.format(row[0], row[1])
             select += tempstr
     select += '</select>'
-    return render_template('register_many_posts.html', select=select, registration_open=is_registration_open())
+    return render_template(
+        'register_many_posts.html', select=select,
+        registration_open=current_user.is_admin or is_registration_open(),
+    )
 
 
 
@@ -249,11 +267,6 @@ def edit_post(post_id=None):
     """
     Edits a post from the database
     """
-    if not is_registration_open() and current_user.is_admin is False:
-        flash("Registreringen är stängd.")
-        # return redirect(url_for('list_posts'))
-        return redirect(request.referrer)
-
     if request.method == 'POST':
         post_id = request.form['post_id']
         post_type = request.form['master_type']
@@ -262,7 +275,10 @@ def edit_post(post_id=None):
         min_price = request.form['min_price']
         fixed_price = request.form['fixed_price']
         description = request.form['description']
-        with database_connection() as conn:
+        with database_connection(immediate=True) as conn:
+            if not (current_user.is_admin or is_registration_open(conn)):
+                flash("Registreringen är stängd.")
+                return redirect(request.referrer or url_for("list_my_posts"))
             cur = conn.cursor()
             # Check that the current user owns the post
             cur_id = current_user.get_id()
@@ -272,8 +288,12 @@ def edit_post(post_id=None):
             if can_manage_post(cur_id, owner_id, current_user.is_admin):
                 edit_posts_sql = "UPDATE posts SET scientific_name=?, plain_name=?, description=?, type=?, minimum_price=?, fixed_price=?, label_printed=? WHERE obj_id=?; "
                 cur.execute(edit_posts_sql, [sciname, popname, description, post_type, min_price, fixed_price, "no", post_id])
+                save_post_extra_label(
+                    conn, post_id, sciname, popname, description,
+                    selected=bool(request.form.get("extra_label")),
+                )
                 flash("Posten uppdaterad")
-                if current_user.is_admin:
+                if current_user.is_admin and cur_id != owner_id:
                     return redirect(url_for('list_posts'))
                 else:
                     return redirect(url_for('list_my_posts'))
@@ -284,8 +304,10 @@ def edit_post(post_id=None):
                 else:
                     return redirect(url_for('list_my_posts'))
     else:
+        if not (current_user.is_admin or is_registration_open()):
+            flash("Registreringen är stängd.")
+            return redirect(request.referrer or url_for("list_my_posts"))
         if post_id:
-
             with database_connection() as conn:
                 cur = conn.cursor()
                 # Check that the current user owns the post

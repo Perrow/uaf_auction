@@ -4,23 +4,17 @@
 
 from database import database_connection
 
-from functools import wraps
-
-from flask import g, redirect, request, url_for
-from flask_login import current_user
-
-from post_registration import should_register_post
+from flask import g
 
 import zlabels
 
 
-def _label_generator():
+def _label_generator(conn):
     generator = getattr(g, "_extra_label_generator", None)
     if generator is not None:
         return generator
 
-    with database_connection() as conn:
-        row = conn.execute("SELECT label_type, border FROM label_type").fetchone()
+    row = conn.execute("SELECT label_type, border FROM label_type").fetchone()
 
     label_type = zlabels.ZLabels.without_margins_24
     border = "no"
@@ -31,14 +25,6 @@ def _label_generator():
     generator = zlabels.ZLabels("extra-label", "", "", label_type, border)
     g._extra_label_generator = generator
     return generator
-
-
-def _overflow_text(scientific_name, plain_name, description):
-    return _label_generator().description_overflow_text(
-        scientific_name,
-        plain_name,
-        description,
-    )
 
 
 def _current_extra_label_fee(conn=None):
@@ -52,16 +38,21 @@ def _current_extra_label_fee(conn=None):
     return float(row[0]) if row else 0.0
 
 
-def _save_extra_label(conn, post_id, text, fee=None):
+def save_post_extra_label(conn, post_id, scientific_name, plain_name, description, *, selected):
+    """Update an extra label in the same transaction as its post."""
+    text = ""
+    if selected:
+        text = _label_generator(conn).description_overflow_text(
+            scientific_name, plain_name, description,
+        )
     if text:
-        applied_fee = _current_extra_label_fee(conn) if fee is None else float(fee)
         conn.execute(
             """
             INSERT INTO extra_labels (post_id, text, fee, fee_locked)
             VALUES (?, ?, ?, 1)
             ON CONFLICT(post_id) DO UPDATE SET text = excluded.text
             """,
-            [post_id, text, applied_fee],
+            [post_id, text, _current_extra_label_fee(conn)],
         )
     else:
         conn.execute("DELETE FROM extra_labels WHERE post_id = ?", [post_id])
@@ -96,114 +87,9 @@ def _extra_label_fits(post_id):
             [post_id],
         ).fetchone()
 
-    fits = bool(row and row[0]) and not _label_generator().extra_label_overflows(row[0])
+        fits = bool(row and row[0]) and not _label_generator(conn).extra_label_overflows(row[0])
     cache[post_id] = fits
     return fits
-
-
-def _wrap_registration_view(original_view, is_admin):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        if request.method != "POST":
-            return original_view(*args, **kwargs)
-
-        seller_id = request.form.get("seller_select") if is_admin else current_user.get_id()
-        with database_connection() as conn:
-            row = conn.execute(
-                "SELECT COALESCE(MAX(obj_id), 0) FROM posts WHERE seller_id = ?",
-                [seller_id],
-            ).fetchone()
-            previous_max_id = row[0] if row else 0
-
-        scientific_names = request.form.getlist("sciname")
-        plain_names = request.form.getlist("popname")
-        descriptions = request.form.getlist("description")
-
-        response = original_view(*args, **kwargs)
-
-        with database_connection() as conn:
-            created_ids = [
-                row[0]
-                for row in conn.execute(
-                    """
-                    SELECT obj_id
-                    FROM posts
-                    WHERE seller_id = ? AND obj_id > ?
-                    ORDER BY obj_id
-                    """,
-                    [seller_id, previous_max_id],
-                )
-            ]
-
-            submitted_indexes = []
-            for index, (scientific_name, plain_name) in enumerate(
-                zip(scientific_names, plain_names)
-            ):
-                if should_register_post(scientific_name, plain_name, allow_unnamed=is_admin):
-                    submitted_indexes.append(index)
-
-            for post_id, index in zip(created_ids, submitted_indexes):
-                if request.form.get("extra_label_{}".format(index)):
-                    text = _overflow_text(
-                        scientific_names[index],
-                        plain_names[index],
-                        descriptions[index],
-                    )
-                    _save_extra_label(
-                        conn,
-                        post_id,
-                        text,
-                        fee=_current_extra_label_fee(conn),
-                    )
-
-        return response
-
-    return wrapped
-
-
-def _wrap_edit_view(original_view):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        if request.method != "POST":
-            return original_view(*args, **kwargs)
-
-        post_id = request.form.get("post_id")
-        own_post = False
-        if post_id:
-            with database_connection() as conn:
-                row = conn.execute(
-                    "SELECT seller_id FROM posts WHERE obj_id = ?",
-                    [post_id],
-                ).fetchone()
-                own_post = bool(
-                    row and str(row[0]) == str(current_user.get_id())
-                )
-
-        response = original_view(*args, **kwargs)
-
-        if post_id:
-            with database_connection() as conn:
-                if request.form.get("extra_label"):
-                    text = _overflow_text(
-                        request.form.get("sciname", ""),
-                        request.form.get("popname", ""),
-                        request.form.get("description", ""),
-                    )
-                    _save_extra_label(
-                        conn,
-                        post_id,
-                        text,
-                        fee=_current_extra_label_fee(conn),
-                    )
-                else:
-                    _save_extra_label(conn, post_id, "")
-
-        if own_post:
-            return redirect(url_for("list_my_posts"))
-
-        return response
-
-    return wrapped
 
 
 def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
@@ -292,29 +178,9 @@ def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
 
 
 def register_routes(app):
-    """Register form hooks and PDF support for extra labels."""
+    """Register template helpers for extra labels."""
     app.jinja_env.globals["post_has_extra_label"] = (
         lambda post_id: int(post_id) in _post_ids_with_extra_labels()
     )
     app.jinja_env.globals["post_extra_label_fits"] = _extra_label_fits
     app.jinja_env.globals["extra_label_fee"] = _current_extra_label_fee
-
-    if not app.config.get("_EXTRA_LABEL_VIEWS_WRAPPED"):
-        if "register_many_posts" in app.view_functions:
-            app.view_functions["register_many_posts"] = _wrap_registration_view(
-                app.view_functions["register_many_posts"],
-                is_admin=False,
-            )
-
-        if "admin_register_many_posts" in app.view_functions:
-            app.view_functions["admin_register_many_posts"] = _wrap_registration_view(
-                app.view_functions["admin_register_many_posts"],
-                is_admin=True,
-            )
-
-        if "edit_post" in app.view_functions:
-            app.view_functions["edit_post"] = _wrap_edit_view(
-                app.view_functions["edit_post"]
-            )
-
-        app.config["_EXTRA_LABEL_VIEWS_WRAPPED"] = True
