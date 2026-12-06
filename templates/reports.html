@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %} Rapporter {% endblock %}
 {% block body %}
-<div class="container py-4">
+<div class="container py-4" data-label-download-scope>
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2 mb-4">
         <div>
             <h1 class="mb-1">Rapporter</h1>
@@ -89,114 +89,9 @@
         </div>
     </div>
 
-    <div id="label-print-confirmation" class="alert alert-secondary mt-3 d-none" role="status">
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-            <div id="label-print-confirmation-text"></div>
-            <button id="mark-labels-printed" type="button" class="btn btn-primary text-nowrap">Markera som utskrivna</button>
-        </div>
-    </div>
+    {% include "_label_print_confirmation.html" %}
 </div>
 {% endblock %}
 {% block scripts %}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    'use strict';
-
-    const confirmation = document.getElementById('label-print-confirmation');
-    const confirmationText = document.getElementById('label-print-confirmation-text');
-    const markButton = document.getElementById('mark-labels-printed');
-    let downloadToken = null;
-
-    function showStatus(message, style) {
-        confirmation.classList.remove('d-none', 'alert-secondary', 'alert-success', 'alert-danger', 'alert-info');
-        confirmation.classList.add(style);
-        confirmationText.textContent = message;
-    }
-
-    async function downloadLabelPdf(link) {
-        const response = await fetch(link.href, {
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { Accept: 'application/pdf' }
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-
-        const token = response.headers.get('X-Label-Download-Token');
-        const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = objectUrl;
-        downloadLink.download = 'labels.pdf';
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        downloadLink.remove();
-        URL.revokeObjectURL(objectUrl);
-
-        if (!token) {
-            downloadToken = null;
-            markButton.classList.add('d-none');
-            showStatus('PDF-filen hämtades, men den innehöll inga etiketter att markera som utskrivna.', 'alert-info');
-            return;
-        }
-
-        downloadToken = token;
-        markButton.classList.remove('d-none');
-        markButton.disabled = false;
-        showStatus(
-            `PDF med ${link.dataset.labelKind} har hämtats. Vill du markera etiketterna i PDF-filen som utskrivna?`,
-            'alert-secondary'
-        );
-    }
-
-    document.querySelectorAll('.js-label-pdf').forEach(function (link) {
-        link.addEventListener('click', async function (event) {
-            event.preventDefault();
-            link.classList.add('disabled');
-            link.setAttribute('aria-disabled', 'true');
-
-            try {
-                await downloadLabelPdf(link);
-            } catch (error) {
-                console.error('Kunde inte hämta etikett-PDF:', error);
-                downloadToken = null;
-                markButton.classList.add('d-none');
-                showStatus('Kunde inte hämta etikett-PDF:en.', 'alert-danger');
-            } finally {
-                link.classList.remove('disabled');
-                link.removeAttribute('aria-disabled');
-            }
-        });
-    });
-
-    markButton.addEventListener('click', async function () {
-        if (!downloadToken) {
-            return;
-        }
-
-        markButton.disabled = true;
-        try {
-            const response = await fetch({{ url_for('confirm_label_print') | tojson }}, {
-                method: 'POST',
-                credentials: 'same-origin',
-                cache: 'no-store',
-                body: new URLSearchParams({ download_token: downloadToken })
-            });
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            downloadToken = null;
-            markButton.classList.add('d-none');
-            showStatus('Etiketterna har markerats som utskrivna.', 'alert-success');
-        } catch (error) {
-            console.error('Kunde inte markera etiketterna som utskrivna:', error);
-            markButton.disabled = false;
-            showStatus('Kunde inte markera etiketterna som utskrivna.', 'alert-danger');
-        }
-    });
-});
-</script>
+<script src="{{ url_for('static', filename='js/label_downloads.js') }}"></script>
 {% endblock %}
