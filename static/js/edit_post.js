@@ -87,11 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     typeSelect.addEventListener('change', updatePriceFields);
-    form.addEventListener('submit', function (event) {
-        if (!validate()) {
-            event.preventDefault();
-        }
-    });
+    installLabelOverflowWarning(form, validate, message);
 
     updatePriceFields();
 });

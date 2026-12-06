@@ -6,9 +6,17 @@ Använd en kopia med syntetiska data eller en särskild testdatabas. Kör `pytho
 - Registrera och redigera en auktionspost och en fastprispost. Kontrollera säljarlistan, incheckningen och vyn Alla poster.
 - Stäng föranmälan. Kontrollera vad säljaren kan göra och att administratören fortfarande kan redigera poster och använda inlämning, kassa, displayer och rapporter.
 - Förhandsvisa en vanlig etikett och en extraetikett. Jämför med etikett-PDF. Skriv ut ett provark på testskrivaren och verifiera arkets placering, text och streckkod.
+- Registrera en post med för lång etiketttext. Kontrollera båda förhandsvisningarna och priset. Prova att avbryta, fortsätta utan extraetikett och välja extraetikett. Kontrollera också att dialogen uteblir när texten ryms eller extraetikett redan är vald.
 - Bekräfta att nya fastprisposter normalt börjar vid 100000 och att auktionsserien fortsätter på nästa lediga nummer. Prova att skanna en äldre etikett och en ny fastprisetikett med sex siffror. Hämta etikett-PDF, registrera en ny post och markera PDF:ens etiketter som utskrivna. Den nya posten ska fortfarande vara omarkerad.
 - Öppna auktionsvyn och både huvud- och nästa-displayen. Testa postuppslag och registrera en syntetisk auktionsförsäljning. Kontrollera senaste försäljningen på displayen.
 - Testa kassans streckkodsläsare och tangentkommandon. Kontrollera den genererade Swish-QR-koden med ett testnummer och avbryt innan en betalning görs.
+- Tilldela rollen Kassa från säljarhanteringen. Logga in i en separat session och kontrollera startsidan, menyerna samt blockering vid direktnavigering till rapporter, databas och Mina poster.
+- Öppna säljardialogen med mus, pekskärm och tangentbord. Kontrollera stängning med Escape och fortsättning från samma säljarad. Filtrera Alla poster på fastpris och sortera samtidigt på vetenskapligt namn.
+- Sätt en tillfällig stopptid i svensk tid. Kontrollera att nyregistrering avvisas vid stopptiden och att redan registrerade poster går att redigera så länge föranmälan är manuellt öppen.
+- Hämta etiketter för en enskild säljare, välj Avstå och kontrollera att statusen är kvar. Hämta igen och bekräfta. Kontrollera att en annan säljares etiketter har kvar sin status. Jämför provarket med förhandsvisningen och kontrollera säljarens namn och nummer vid sid- och radbrytningar.
+- Kontrollera att en säljare spärras från att redigera en utskriven post. Redigera samma post som administratör och kontrollera flaggan igen. Ta bort posten som säljare och kontrollera att den försvinner från säljarlistan och nya etikett-PDF:er, samtidigt som postnumret kan läsas i kassan eller på displayen.
+- Registrera en syntetisk auktionstransaktion och korrigera den som administratör. Kontrollera rapportbelopp, senaste försäljningen och att en korrigering av en post med registrerad betalning spärras.
+- Registrera flera syntetiska fastprisförsäljningar. Kontrollera att historiken visar rätt ordning och att automatisk uppdatering lämnar pågående inmatning och fokus kvar.
 - Kontrollera inlämningskvitto, ekonomirapport och betalningsrapport med syntetiska belopp och etikettavgifter.
 - Verifiera att kopian av en äldre databas behåller poster och säljare vid uppgraderingen. Starta sedan om appen en gång till och kontrollera att data är oförändrade.
 

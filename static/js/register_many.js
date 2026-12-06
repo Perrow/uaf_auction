@@ -319,11 +319,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    form.addEventListener('submit', function (event) {
-        if (!validateForm()) {
-            event.preventDefault();
-        }
-    });
+    installLabelOverflowWarning(form, validateForm, message);
 
     initializeAuctionLimitFiltering();
 });

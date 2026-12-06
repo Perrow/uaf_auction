@@ -49,10 +49,12 @@
         </div>
     </div>
 </div>
+{% include "_label_overflow_dialog.html" %}
 {% endblock %}
 
 {% block scripts %}
     {% if registration_open == True %}
+        <script src="{{ url_for('static', filename='js/label_overflow.js') }}"></script>
         <script src="{{ url_for('static', filename='js/register_many.js') }}"></script>
     {% endif %}
 {% endblock %}
