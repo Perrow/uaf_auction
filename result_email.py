@@ -12,6 +12,7 @@ from email.mime.text import MIMEText
 from flask import current_app, render_template
 
 import uaf
+from report_routes import get_compilation_pdf
 
 
 def _send_pdf(recipient, subject, body, pdf_bytes):
@@ -109,7 +110,7 @@ def register_routes(app):
                 continue
 
             try:
-                pdf = uaf.get_compilation_pdf(
+                pdf = get_compilation_pdf(
                     selected_id=seller_id,
                     include_receipt=False,
                 )
