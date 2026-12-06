@@ -7,6 +7,9 @@
             <h1 class="h2 mb-4">Registrera poster</h1>
 
             {% if registration_open == True %}
+                <p class="alert alert-info" id="water_conditions_note">
+                    Om du har hållit arten under speciella vattenförhållanden, till exempel i osmosvatten eller bräckt vatten, ska du ange detta i postens beskrivning. Det hjälper köparen att anpassa djuren till rätt vattenförhållanden.
+                </p>
                 <form id="register_form" data-extra-label-fee="{{ extra_label_fee() }}" action="{{ url_for('register_many_posts') }}" method="POST" novalidate>
                     <section id="create_posts" class="card shadow-sm mb-4">
                         <div class="card-body">
