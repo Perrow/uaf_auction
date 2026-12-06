@@ -72,6 +72,7 @@ def test_receipt_is_stable_and_survives_post_edits_and_event_reset(app, client, 
         "admin_aquarium_club": "TK",
         "admin_password": "test-password",
     }).status_code == 200
+    query("INSERT INTO posts (obj_id, seller_id, type, plain_name, fixed_price) VALUES (101, 1, 2, 'Ny vara', 99)")
     assert buyer.post("/hamta-kvitto", data={"receipt_code": code}).data == receipt.data
 
 
