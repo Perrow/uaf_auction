@@ -9,7 +9,6 @@ from flask import Response, redirect, url_for, flash
 from flask_login import current_user, login_required
 
 from make_payment_report_pdf import PaymentReport
-from payment_records import ensure_schema
 
 
 @login_required
@@ -19,7 +18,6 @@ def payment_report_view():
         return redirect(url_for('index'))
 
     with database_connection(timeout=30) as conn:
-        ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
             '''

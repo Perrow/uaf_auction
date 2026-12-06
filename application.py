@@ -19,8 +19,13 @@ def get_application():
     import post_limit
     import result_email
     import swish_qr
+    from initial_admin import register_admin_command
+    from migrations import migrate_database
 
-    # These registrations also initialize extension schemas and wrap routes.
+    migrate_database(app)
+    register_admin_command(app)
+
+    # Some extensions wrap routes registered by earlier extensions.
     # Preserve the order used by the original development and WSGI scripts.
     display_state.register_routes(app)
     email_confirmation.register_routes(app)

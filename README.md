@@ -190,10 +190,26 @@ can be given, empty means no emails are sent.
 The mail function does not work anymore as Google has increased the security for Google accounts.
 
 #### Database
-The program needs a database to work. A new example database can be generated with:
+
+The application creates an empty database or migrates an existing database at
+startup, using the `DATABASE` path in `config.cfg`. Its parent directory must
+exist and be writable by the application user.
+
+For a new installation, create the first administrator from the application
+directory using the same Python environment as the application.
+
+```bash
+python -m flask --app application:get_application create-admin
 ```
-python3 make_database.py
-```
-The admin user in that database is Kalle Persson. Username kalle.persson@mail.com and password password.
-The database can be reset by creating a new event. All existing users will then be removed,
-including the admin and a new admin will be created.
+
+The command prompts for name, email and password. Sign in with that account
+and use the administration menu to create the first event.
+
+Back up the configured SQLite database before deploying this version. Pending
+migrations run in one transaction on application startup. Verify login,
+auction categories and reports on the test site with a copy of the database
+before using the version in production.
+
+Creating a new event clears the old event's sellers, posts and transactions
+and replaces the administrator account with the one entered in the form. It
+keeps the configured categories and printer settings.

@@ -7,7 +7,6 @@ from database import database_connection
 import hashlib
 import secrets
 import time
-from functools import wraps
 
 import bcrypt
 from flask import current_app, flash, redirect, render_template, request, url_for
@@ -16,26 +15,6 @@ from smtp_email import send_plain_text_email
 
 
 TOKEN_LIFETIME_SECONDS = 60 * 60
-
-
-def _ensure_schema(conn):
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS password_reset_tokens (
-            token_hash TEXT PRIMARY KEY,
-            seller_id INTEGER NOT NULL,
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL,
-            used_at INTEGER
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_seller
-        ON password_reset_tokens (seller_id)
-        """
-    )
 
 
 def _token_hash(token):
@@ -59,7 +38,6 @@ def _create_reset_token(seller_id):
     now = int(time.time())
 
     with database_connection() as conn:
-        _ensure_schema(conn)
         conn.execute(
             """
             INSERT INTO password_reset_tokens
@@ -87,7 +65,6 @@ def _create_reset_token(seller_id):
 def _get_valid_token(token):
     now = int(time.time())
     with database_connection() as conn:
-        _ensure_schema(conn)
         return conn.execute(
             """
             SELECT token_hash, seller_id
@@ -109,7 +86,6 @@ def _reset_password(token, password):
     )
 
     with database_connection(timeout=30, immediate=True) as conn:
-        _ensure_schema(conn)
         row = conn.execute(
             """
             SELECT seller_id
@@ -146,26 +122,8 @@ def _reset_password(token, password):
         return True
 
 
-def _wrap_create_event(original_view):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        response = original_view(*args, **kwargs)
-
-        if request.method == "POST":
-            with database_connection() as conn:
-                _ensure_schema(conn)
-                conn.execute("DELETE FROM password_reset_tokens")
-
-        return response
-
-    return wrapped
-
-
 def register_routes(app):
     """Register password-reset routes and token storage."""
-    with database_connection(app=app) as conn:
-        _ensure_schema(conn)
-
     if "forgot_password" not in app.view_functions:
         @app.route("/forgot_password", methods=["GET", "POST"])
         def forgot_password():
@@ -224,10 +182,3 @@ def register_routes(app):
                 return redirect(url_for("login"))
 
             return render_template("reset_password.html", token=token)
-
-    if not app.config.get("_PASSWORD_RESET_CREATE_EVENT_WRAPPED"):
-        if "create_event" in app.view_functions:
-            app.view_functions["create_event"] = _wrap_create_event(
-                app.view_functions["create_event"]
-            )
-        app.config["_PASSWORD_RESET_CREATE_EVENT_WRAPPED"] = True

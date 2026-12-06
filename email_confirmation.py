@@ -19,36 +19,6 @@ from smtp_email import send_plain_text_email
 TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
 
 
-def _ensure_schema(conn):
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS seller_email_confirmation (
-            seller_id INTEGER PRIMARY KEY,
-            email TEXT NOT NULL,
-            confirmed_at INTEGER
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS email_confirmation_tokens (
-            token_hash TEXT PRIMARY KEY,
-            seller_id INTEGER NOT NULL,
-            email TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL,
-            used_at INTEGER
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE INDEX IF NOT EXISTS idx_email_confirmation_tokens_seller
-        ON email_confirmation_tokens (seller_id)
-        """
-    )
-
-
 def _token_hash(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -68,7 +38,6 @@ def _create_token(seller_id, email):
     now = int(time.time())
 
     with database_connection() as conn:
-        _ensure_schema(conn)
         conn.execute(
             """
             INSERT INTO seller_email_confirmation (seller_id, email, confirmed_at)
@@ -114,7 +83,6 @@ def _confirm_token(token):
     token_hash = _token_hash(token)
     now = int(time.time())
     with database_connection(timeout=30, immediate=True) as conn:
-        _ensure_schema(conn)
         row = conn.execute(
             """
             SELECT seller_id, email
@@ -162,7 +130,6 @@ def _confirm_token(token):
 
 def _is_pending(seller_id):
     with database_connection() as conn:
-        _ensure_schema(conn)
         row = conn.execute(
             """
             SELECT confirmed_at
@@ -215,26 +182,7 @@ def _wrap_register_seller(original_view):
     return wrapped
 
 
-def _wrap_create_event(original_view):
-    @wraps(original_view)
-    def wrapped(*args, **kwargs):
-        response = original_view(*args, **kwargs)
-
-        if request.method == "POST":
-            with database_connection() as conn:
-                _ensure_schema(conn)
-                conn.execute("DELETE FROM email_confirmation_tokens")
-                conn.execute("DELETE FROM seller_email_confirmation")
-
-        return response
-
-    return wrapped
-
-
 def register_routes(app):
-    with database_connection(app=app) as conn:
-        _ensure_schema(conn)
-
     if "confirm_email" not in app.view_functions:
         @app.route("/confirm_email/<token>")
         def confirm_email(token):
@@ -289,10 +237,3 @@ def register_routes(app):
                 app.view_functions["register_seller"]
             )
         app.config["_EMAIL_CONFIRMATION_REGISTER_WRAPPED"] = True
-
-    if not app.config.get("_EMAIL_CONFIRMATION_CREATE_EVENT_WRAPPED"):
-        if "create_event" in app.view_functions:
-            app.view_functions["create_event"] = _wrap_create_event(
-                app.view_functions["create_event"]
-            )
-        app.config["_EMAIL_CONFIRMATION_CREATE_EVENT_WRAPPED"] = True
