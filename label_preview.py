@@ -3,9 +3,12 @@
 """Generate high-fidelity PNG previews from the existing label PDF renderer."""
 
 
+import base64
+import math
+
 from database import database_connection
 
-from flask import Response, abort, g
+from flask import Response, abort, g, jsonify, request
 from flask_login import current_user, login_required
 
 import zlabels
@@ -141,27 +144,8 @@ def _load_preview_data(app, post_id):
         if str(current_user.get_id()) != owner_id and not current_user.is_admin:
             abort(403)
 
-        cur.execute("SELECT event_name, date FROM auction_info")
-        auction_info = cur.fetchone()
-        if auction_info is None:
-            abort(500)
+        label_generator = _preview_label_generator(conn)
 
-        cur.execute("SELECT label_type, border FROM label_type")
-        label_setup = cur.fetchone()
-
-    label_type = zlabels.ZLabels.without_margins_24
-    border = "no"
-    if label_setup is not None:
-        label_type = label_setup[0]
-        border = label_setup[1]
-
-    label_generator = zlabels.ZLabels(
-        "preview",
-        auction_info[0],
-        auction_info[1],
-        label_type,
-        border,
-    )
     seller = [row[0], row[1], row[2], row[3]]
     post = [
         row[4],
@@ -174,6 +158,89 @@ def _load_preview_data(app, post_id):
         row[11],
     ]
     return label_generator, seller, post, row[12]
+
+
+def _preview_label_generator(conn):
+    auction_info = conn.execute("SELECT event_name, date FROM auction_info").fetchone()
+    if auction_info is None:
+        abort(500)
+    label_setup = conn.execute("SELECT label_type, border FROM label_type").fetchone()
+    label_type, border = label_setup or (zlabels.ZLabels.without_margins_24, "no")
+    return zlabels.ZLabels("preview", auction_info[0], auction_info[1], label_type, border)
+
+
+def _draft_price(value):
+    if value == "":
+        return None
+    try:
+        price = float(value)
+    except ValueError:
+        abort(400)
+    if not math.isfinite(price):
+        abort(400)
+    return price
+
+
+def _draft_warning(app):
+    fields = request.get_json(silent=True)
+    if not isinstance(fields, dict):
+        abort(400)
+
+    names = ("post_id", "seller_id", "type", "sciname", "popname",
+             "description", "min_price", "fixed_price")
+    if any(not isinstance(fields.get(name), str) for name in names):
+        abort(400)
+    if fields.get("extra_selected") is True:
+        return jsonify(overflow=False)
+
+    with database_connection(app=app) as conn:
+        post_id = fields["post_id"]
+        seller_id = fields["seller_id"]
+        own_id = current_user.get_id()
+        if post_id:
+            owner = conn.execute("SELECT seller_id FROM posts WHERE obj_id = ?", [post_id]).fetchone()
+            if owner is None:
+                abort(404)
+            seller_id = str(owner[0])
+        else:
+            seller_id = seller_id or own_id
+        if not current_user.is_admin and seller_id != own_id:
+            abort(403)
+
+        generator = _preview_label_generator(conn)
+        scientific_name = fields["sciname"]
+        plain_name = fields["popname"]
+        description = fields["description"]
+        remainder = generator.description_overflow_text(scientific_name, plain_name, description)
+        if not remainder:
+            return jsonify(overflow=False)
+
+        seller = conn.execute(
+            "SELECT seller_id, name, phone, aquarium_club FROM sellers WHERE seller_id = ?",
+            [seller_id],
+        ).fetchone()
+        sale = conn.execute(
+            "SELECT sale_type FROM all_types WHERE type_id = ?", [fields["type"]],
+        ).fetchone()
+        if seller is None or sale is None:
+            abort(400)
+        fee = conn.execute("SELECT extra_label_fee FROM auction_info").fetchone()[0]
+
+    post = [
+        post_id or 0, plain_name, scientific_name,
+        _draft_price(fields["fixed_price"]) if sale[0] == "fixed_price" else None,
+        _draft_price(fields["min_price"]) if sale[0] == "auction" else None,
+        sale[0], None, description,
+    ]
+    ordinary = make_label_preview_png(generator, seller, post)
+    extra = make_label_preview_png(generator, seller, post + [remainder])
+    return jsonify(
+        overflow=True,
+        ordinary=base64.b64encode(ordinary).decode("ascii"),
+        extra=base64.b64encode(extra).decode("ascii"),
+        fee=fee,
+        provisional_number=not post_id,
+    )
 
 
 def _png_response(png):
@@ -191,6 +258,14 @@ def register_routes(app):
             description,
         )
     )
+
+    if "draft_label_warning" not in app.view_functions:
+        @app.route("/label_preview/draft", methods=["POST"])
+        @login_required
+        def draft_label_warning():
+            response = _draft_warning(app)
+            response.headers["Cache-Control"] = "no-store"
+            return response
 
     if "label_preview_image" not in app.view_functions:
         @app.route("/label_preview/<int:post_id>.png", endpoint="label_preview_image")

@@ -69,8 +69,10 @@
         </div>
     </div>
 </div>
+{% include "_label_overflow_dialog.html" %}
 {% endblock %}
 
 {% block scripts %}
+    <script src="{{ url_for('static', filename='js/label_overflow.js') }}"></script>
     <script src="{{ url_for('static', filename='js/edit_post.js') }}"></script>
 {% endblock %}

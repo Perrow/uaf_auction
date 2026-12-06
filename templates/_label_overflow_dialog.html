@@ -1,0 +1,36 @@
+<div class="modal fade" id="label-overflow-dialog" tabindex="-1"
+     aria-labelledby="label-overflow-title" aria-describedby="label-overflow-description"
+     data-preview-url="{{ url_for('draft_label_warning') }}">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="label-overflow-title">Etiketttexten får inte plats</h2>
+                <button type="button" class="btn-close" aria-label="Avbryt" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="label-overflow-description">
+                    All text ryms inte på den ordinarie etiketten. Du kan lägga till en extra etikett med överskjutande text.
+                </p>
+                <p id="label-overflow-post" class="fw-semibold"></p>
+                <div class="row g-3">
+                    <figure class="col-md-6 mb-0">
+                        <figcaption class="mb-1">Ordinarie etikett</figcaption>
+                        <img id="label-overflow-ordinary" class="img-fluid border" alt="Förhandsvisning av ordinarie etikett">
+                    </figure>
+                    <figure class="col-md-6 mb-0">
+                        <figcaption class="mb-1">Möjlig extra etikett</figcaption>
+                        <img id="label-overflow-extra" class="img-fluid border" alt="Förhandsvisning av extra etikett">
+                    </figure>
+                </div>
+                <p id="label-overflow-number" class="form-text mb-0 mt-2">Postnumret tilldelas när posten sparas.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Avbryt</button>
+                <button type="button" class="btn btn-outline-primary" data-label-choice="without">Fortsätt utan extra etikett</button>
+                <button type="button" class="btn btn-primary" data-label-choice="with">
+                    Välj extra etikett (<span id="label-overflow-fee"></span> kr)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
