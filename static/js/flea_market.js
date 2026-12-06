@@ -16,6 +16,33 @@ document.addEventListener('DOMContentLoaded', function () {
     let totalSum = 0;
     let rowNum = 1;
     let swishQrObjectUrl = null;
+    let swishRequestActive = false;
+    let cancellationActive = false;
+    const checkoutPaymentId = document.getElementById('checkout_payment_id');
+
+    swishQrContainer.addEventListener('cancel-swish-payment', async function () {
+        if (cancellationActive || !checkoutPaymentId.value) {
+            return;
+        }
+        cancellationActive = true;
+        try {
+            const response = await fetch(form.dataset.swishCancelUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ payment_id: checkoutPaymentId.value })
+            });
+            if (response.status !== 204) {
+                throw new Error();
+            }
+            checkoutPaymentId.value = '';
+            clearSwishQr();
+        } catch {
+            setText('error', 'Kunde inte avbryta köpet. Försök igen.');
+            window.alert('Kunde inte avbryta köpet. Försök igen.');
+        } finally {
+            cancellationActive = false;
+        }
+    });
 
     function setText(id, value) {
         const element = document.getElementById(id);
@@ -141,6 +168,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     async function createSwishQr(triggerButton) {
+        if (swishRequestActive || cancellationActive) {
+            return;
+        }
         calculateSum();
 
         const duplicateInput = findFirstDuplicatePostInput();
@@ -164,6 +194,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        swishRequestActive = true;
         const activeButton = triggerButton || sumButton;
         const originalButtonText = activeButton ? activeButton.textContent : '';
         if (activeButton) {
@@ -195,6 +226,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const qrBlob = await response.blob();
+            checkoutPaymentId.value = response.headers.get('X-Payment-Id') || '';
             swishQrObjectUrl = URL.createObjectURL(qrBlob);
             if (swishQrImage) {
                 swishQrImage.src = swishQrObjectUrl;
@@ -214,6 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setText('error', error.message || 'KUNDE INTE SKAPA SWISH-QR');
             console.error('Swish QR kunde inte skapas:', error);
         } finally {
+            swishRequestActive = false;
             if (activeButton) {
                 activeButton.disabled = false;
                 activeButton.textContent = originalButtonText;
@@ -412,6 +445,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     form.addEventListener('submit', function (event) {
+        if (swishRequestActive || cancellationActive) {
+            event.preventDefault();
+            return;
+        }
         let allOk = true;
         const duplicateInput = findFirstDuplicatePostInput();
 
