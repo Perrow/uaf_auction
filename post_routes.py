@@ -9,6 +9,7 @@ from event_routes import is_registration_open
 from extra_labels import save_post_extra_label
 from post_permissions import can_manage_post
 from post_registration import register_posts
+from registration_deadline import get_seller_registration_status
 
 
 def register_routes(app, admin_required):
@@ -97,7 +98,7 @@ def register_many_posts():
 
         seller_id = current_user.get_id()
         with database_connection(immediate=True) as conn:
-            if not (current_user.is_admin or is_registration_open(conn)):
+            if not (current_user.is_admin or get_seller_registration_status(conn).is_open):
                 flash("Registreringen är stängd.")
                 return redirect(url_for("register_many_posts"))
 
@@ -112,6 +113,7 @@ def register_many_posts():
     # Fetch sale types from database, generate a select for the default sale type
     select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'
     with database_connection() as conn:
+        status = get_seller_registration_status(conn)
         cur = conn.cursor()
         cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
         result = cur.fetchall()
@@ -121,7 +123,8 @@ def register_many_posts():
     select += '</select>'
     return render_template(
         'register_many_posts.html', select=select,
-        registration_open=current_user.is_admin or is_registration_open(),
+        registration_open=current_user.is_admin or status.is_open,
+        registration_deadline=status.deadline_display,
     )
 
 

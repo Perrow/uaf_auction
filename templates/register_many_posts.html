@@ -41,7 +41,10 @@
                     </div>
                 </form>
             {% else %}
-                <div class="alert alert-info">Du kan inte registrera poster då föranmälan är stängd.</div>
+                <div class="alert alert-info">
+                    Du kan inte registrera poster då föranmälan är stängd.
+                    {% if registration_deadline %}Inställd stopptid är {{ registration_deadline }}.{% endif %}
+                </div>
             {% endif %}
         </div>
     </div>
