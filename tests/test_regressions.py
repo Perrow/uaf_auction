@@ -168,3 +168,11 @@ def test_startup_upgrades_legacy_database_and_preserves_posts(app, client, datab
     assert query("SELECT obj_id, plain_name FROM posts ORDER BY obj_id") == [
         (101, "Auktionspost"), (102, "Fastprispost")
     ]
+
+
+def test_startup_reuses_initialized_application(app):
+    from application import get_application
+
+    original_routes = tuple(app.url_map.iter_rules())
+    assert get_application() is app
+    assert tuple(app.url_map.iter_rules()) == original_routes

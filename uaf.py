@@ -2252,4 +2252,8 @@ def page_not_found(error):
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Extension modules import uaf by name even when this file runs as a script.
+    sys.modules["uaf"] = sys.modules[__name__]
+    from application import get_application
+
+    get_application().run(debug=True)
