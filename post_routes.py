@@ -1,6 +1,6 @@
 """Registration, seller lists and management of auction and fast-price posts."""
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from admin_routes import send_email
@@ -200,7 +200,7 @@ def list_my_posts():
             if row[1] == "fixed_price":
                 nr_posts.append("Fastpris: {}".format(row[0]))
 
-        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description
+        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description, posts.label_printed
         FROM posts
         INNER JOIN used_types
         ON posts.type=used_types.type_id
@@ -239,7 +239,7 @@ def list_seller_posts(seller_id=None):
             if row[1] == "fixed_price":
                 nr_posts.append("Fastpris: {}".format(row[0]))
 
-        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description
+        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.minimum_price, fixed_price, posts.description, used_types.description, posts.label_printed
         FROM posts
         INNER JOIN used_types
         ON posts.type=used_types.type_id
@@ -307,12 +307,18 @@ def edit_post(post_id=None):
             cur = conn.cursor()
             # Check that the current user owns the post
             cur_id = current_user.get_id()
-            check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
+            check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ?"
             cur.execute(check_user_sql, [post_id])
-            owner_id = str(cur.fetchone()[0])
+            post = cur.fetchone()
+            if post is None:
+                abort(404)
+            owner_id, printed = str(post[0]), post[1]
+            if printed == "yes" and not current_user.is_admin and cur_id == owner_id:
+                flash("Posten kan inte redigeras eftersom etiketten är utskriven.")
+                return redirect(url_for("list_my_posts"))
             if can_manage_post(cur_id, owner_id, current_user.is_admin):
-                edit_posts_sql = "UPDATE posts SET scientific_name=?, plain_name=?, description=?, type=?, minimum_price=?, fixed_price=?, label_printed=? WHERE obj_id=?; "
-                cur.execute(edit_posts_sql, [sciname, popname, description, post_type, min_price, fixed_price, "no", post_id])
+                edit_posts_sql = "UPDATE posts SET scientific_name=?, plain_name=?, description=?, type=?, minimum_price=?, fixed_price=? WHERE obj_id=?; "
+                cur.execute(edit_posts_sql, [sciname, popname, description, post_type, min_price, fixed_price, post_id])
                 save_post_extra_label(
                     conn, post_id, sciname, popname, description,
                     selected=bool(request.form.get("extra_label")),
@@ -337,9 +343,15 @@ def edit_post(post_id=None):
                 cur = conn.cursor()
                 # Check that the current user owns the post
                 cur_id = current_user.get_id()
-                check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
+                check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ?"
                 cur.execute(check_user_sql, [post_id])
-                owner_id = str(cur.fetchone()[0])
+                post = cur.fetchone()
+                if post is None:
+                    abort(404)
+                owner_id, printed = str(post[0]), post[1]
+                if printed == "yes" and not current_user.is_admin and cur_id == owner_id:
+                    flash("Posten kan inte redigeras eftersom etiketten är utskriven.")
+                    return redirect(url_for("list_my_posts"))
                 if can_manage_post(cur_id, owner_id, current_user.is_admin):
                     # Get the postdata
                     edit_posts_sql = 'SELECT obj_id, scientific_name, plain_name, description, type, COALESCE(minimum_price, ""), COALESCE(fixed_price, "") FROM posts WHERE obj_id=?'

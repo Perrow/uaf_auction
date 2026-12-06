@@ -48,8 +48,9 @@
             {% set preview_url = '/label_preview/' ~ row[0] ~ '.png' %}
             {% set edit_url = url_for('edit_post') ~ '/' ~ row[0] %}
             {% set description_overflow = label_description_overflows(row[1], row[2], row[5]) and not post_extra_label_fits(row[0]) %}
-            <div class="card mb-2 {% if registration_open or current_user.is_admin %}mobile-post-card{% endif %}"
-                 {% if registration_open or current_user.is_admin %}
+            {% set can_edit = current_user.is_admin or (registration_open and row[7] != 'yes') %}
+            <div class="card mb-2 {% if can_edit %}mobile-post-card{% endif %}"
+                 {% if can_edit %}
                      role="link"
                      tabindex="0"
                      data-edit-url="{{ edit_url }}"
@@ -167,7 +168,13 @@
                         </a>
                     </td>
                     {% if registration_open or current_user.is_admin %}
-                        <td><a class="btn btn-sm btn-warning" href="{{ url_for('edit_post') }}/{{ row[0] }}"><i class="fa fa-pencil" aria-hidden="true"></i> Editera</a></td>
+                        <td>
+                            {% if current_user.is_admin or row[7] != 'yes' %}
+                                <a class="btn btn-sm btn-warning" href="{{ url_for('edit_post', post_id=row[0]) }}"><i class="fa fa-pencil" aria-hidden="true"></i> Editera</a>
+                            {% else %}
+                                Utskriven etikett
+                            {% endif %}
+                        </td>
                     {% endif %}
                     {% if registration_open == True %}
                         <td><a class="btn btn-sm btn-danger" href="{{ url_for('delete_post') }}/{{ row[0] }}"><i class="fa fa-trash" aria-hidden="true"></i> Ta bort</a></td>
