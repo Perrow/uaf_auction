@@ -138,7 +138,7 @@ def get_label_document(selected_id=None, only_printed=False, mark_printed=False)
                 FROM posts
                 INNER JOIN all_types ON posts.type = all_types.type_id
                 LEFT JOIN extra_labels ON extra_labels.post_id = posts.obj_id
-                WHERE posts.seller_id = ?
+                WHERE posts.seller_id = ? AND posts.deleted_at IS NULL
             """
             parameters = [seller_id]
             if only_printed:

@@ -52,11 +52,11 @@ def reset_printed_labels(selected_id=None):
     with database_connection() as conn:
         cur = conn.cursor()
         if selected_id:
-            reset_sql = 'UPDATE posts SET label_printed = "no" WHERE seller_id = ?'
+            reset_sql = 'UPDATE posts SET label_printed = "no" WHERE seller_id = ? AND deleted_at IS NULL'
             cur.execute(reset_sql, [selected_id])
             flash("Etiketter för säljare {} markerade som ej utskrivna".format(selected_id))
         else:
-            reset_sql = 'UPDATE posts SET label_printed = "no"'
+            reset_sql = 'UPDATE posts SET label_printed = "no" WHERE deleted_at IS NULL'
             cur.execute(reset_sql)
             flash('Alla etiketter markerade som ej utskrivna')
     # return '', 204  # empty response

@@ -154,6 +154,7 @@ def list_posts():
             """SELECT used_types.sale_type, COUNT(*)
                FROM posts
                LEFT JOIN used_types ON posts.type = used_types.type_id
+               WHERE posts.deleted_at IS NULL
                GROUP BY used_types.sale_type"""
         ))
         rows = conn.execute(
@@ -162,7 +163,7 @@ def list_posts():
                        TRIM(COALESCE(posts.scientific_name, '')) = '' AS name_missing, posts.sold_on
                 FROM posts
                 INNER JOIN used_types ON posts.type = used_types.type_id
-                WHERE ? = 'all' OR used_types.sale_type = ?
+                WHERE posts.deleted_at IS NULL AND (? = 'all' OR used_types.sale_type = ?)
                 ORDER BY {order_by[sort]}""",
             (sale_type, sale_type),
         ).fetchall()
@@ -188,10 +189,10 @@ def list_my_posts():
         cur_id = current_user.get_id()
         print(cur_id)
         nr_posts = []
-        cur.execute("SELECT  COUNT(*) FROM posts WHERE seller_id=?", [cur_id])
+        cur.execute("SELECT  COUNT(*) FROM posts WHERE posts.seller_id=? AND posts.deleted_at IS NULL", [cur_id])
         res = cur.fetchone()
         nr_posts.append("Antal poster: {}".format(res[0]))
-        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE seller_id = ? GROUP BY used_types.sale_type", [cur_id])
+        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE posts.seller_id = ? AND posts.deleted_at IS NULL GROUP BY used_types.sale_type", [cur_id])
         res = cur.fetchall()
 
         for row in res:
@@ -204,7 +205,7 @@ def list_my_posts():
         FROM posts
         INNER JOIN used_types
         ON posts.type=used_types.type_id
-        WHERE seller_id = ?""", [cur_id])
+        WHERE posts.seller_id = ? AND posts.deleted_at IS NULL""", [cur_id])
         result = cur.fetchall()
         return render_template('list_my_posts.html', heading="Mina anmälda poster", nr_posts=nr_posts, data=result, user=cur_id, registration_open=is_registration_open(), print_labels=True)
 
@@ -222,7 +223,7 @@ def list_seller_posts(seller_id=None):
 
         print("seller id", seller_id)
         nr_posts = []
-        cur.execute("SELECT  COUNT(*) FROM posts WHERE seller_id=?", [seller_id])
+        cur.execute("SELECT  COUNT(*) FROM posts WHERE posts.seller_id=? AND posts.deleted_at IS NULL", [seller_id])
         res = cur.fetchone()
         nr_posts.append("Antal poster: {}".format(res[0]))
 
@@ -230,7 +231,7 @@ def list_seller_posts(seller_id=None):
         res = cur.fetchone()
         seller_name = res[0]
 
-        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE seller_id = ? GROUP BY used_types.sale_type", [seller_id])
+        cur.execute("SELECT COUNT(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id WHERE posts.seller_id = ? AND posts.deleted_at IS NULL GROUP BY used_types.sale_type", [seller_id])
         res = cur.fetchall()
 
         for row in res:
@@ -243,7 +244,7 @@ def list_seller_posts(seller_id=None):
         FROM posts
         INNER JOIN used_types
         ON posts.type=used_types.type_id
-        WHERE seller_id = ?""", [seller_id])
+        WHERE posts.seller_id = ? AND posts.deleted_at IS NULL""", [seller_id])
         result = cur.fetchall()
         return render_template('list_my_posts.html', heading="{} anmälda poster".format(seller_name), nr_posts=nr_posts, data=result, user=seller_id, registration_open=is_registration_open(), print_labels=False)
 
@@ -264,28 +265,37 @@ def list_posts_checkin(seller_id=None):
 
 
 def delete_post(post_id=None):
-    """
-    Deletes a post from the database
-    """
-    if is_registration_open():
-        with database_connection() as conn:
-            cur = conn.cursor()
-            if post_id:
-                # Check that the current user owns the post
-                cur_id = current_user.get_id()
-                check_user_sql = "SELECT seller_id FROM posts WHERE obj_id = ?"
-                cur.execute(check_user_sql, [post_id])
-                owner_id = str(cur.fetchone()[0])
-                if can_manage_post(cur_id, owner_id, current_user.is_admin):
-                    delete_posts_sql = "DELETE FROM posts WHERE obj_id=?"
-                    cur.execute(delete_posts_sql, [post_id])
-                else:
-                    flash("Du har inte rättigheter att radera den posten.")
-                    return redirect(request.referrer)
-    else:
-        flash("Registreringen är stängd.")
-    return redirect(request.referrer)
+    """Remove a post from the seller's list and retain operational records."""
+    redirect_to = request.referrer or url_for("list_my_posts")
+    with database_connection(immediate=True) as conn:
+        if not is_registration_open(conn):
+            flash("Registreringen är stängd.")
+            return redirect(redirect_to)
+        if not post_id:
+            return redirect(redirect_to)
 
+        post = conn.execute(
+            "SELECT seller_id, label_printed, sold_on, payment_id, deleted_at FROM posts WHERE obj_id = ?",
+            (post_id,),
+        ).fetchone()
+        if post is None:
+            abort(404)
+        seller_id, printed, sold_on, payment_id, deleted_at = post
+        is_admin = current_user.is_admin
+        if not can_manage_post(current_user.get_id(), str(seller_id), is_admin):
+            flash("Du har inte rättigheter att radera den posten.")
+            return redirect(redirect_to)
+
+        if not is_admin and deleted_at is not None:
+            return redirect(redirect_to)
+
+        if not is_admin and (printed == "yes" or payment_id is not None or sold_on not in (None, "", "unsold")):
+            conn.execute("UPDATE posts SET deleted_at = CURRENT_TIMESTAMP WHERE obj_id = ?", (post_id,))
+        else:
+            conn.execute("DELETE FROM extra_labels WHERE post_id = ?", (post_id,))
+            conn.execute("DELETE FROM posts WHERE obj_id = ?", (post_id,))
+
+    return redirect(redirect_to)
 
 
 def edit_post(post_id=None):
@@ -307,7 +317,7 @@ def edit_post(post_id=None):
             cur = conn.cursor()
             # Check that the current user owns the post
             cur_id = current_user.get_id()
-            check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ?"
+            check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ? AND deleted_at IS NULL"
             cur.execute(check_user_sql, [post_id])
             post = cur.fetchone()
             if post is None:
@@ -343,7 +353,7 @@ def edit_post(post_id=None):
                 cur = conn.cursor()
                 # Check that the current user owns the post
                 cur_id = current_user.get_id()
-                check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ?"
+                check_user_sql = "SELECT seller_id, label_printed FROM posts WHERE obj_id = ? AND deleted_at IS NULL"
                 cur.execute(check_user_sql, [post_id])
                 post = cur.fetchone()
                 if post is None:

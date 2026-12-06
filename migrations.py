@@ -398,9 +398,14 @@ def _add_sale_corrections(conn):
     )
 
 
+def _add_soft_deleted_posts(conn):
+    if "deleted_at" not in _table_columns(conn.cursor(), "posts"):
+        conn.execute("ALTER TABLE posts ADD COLUMN deleted_at TEXT")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
-    _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections,
+    _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
 )
 
 
