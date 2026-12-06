@@ -33,3 +33,10 @@ Använd en kopia med syntetiska data eller en särskild testdatabas. Kör `pytho
 # Framtida integration i master
 
 Öppna en PR från `modernisering` till `master` när releasekandidaten är godkänd. Kontrollera aktuellt grenläge och kör Actions på PR:ens sammanförda kod. Länka de färdigimplementerade ärendena med `Closes #NNN` i den PR:en så att GitHub kan stänga dem vid merge till standardbranchen. Produktionsdriftsättning beslutas separat.
+
+## Digitalt kvitto vid fastpris
+
+- Generera Swish-QR med fler än en testpost. Kontrollera att meddelandet innehåller både betalningsreferens och kvittokod.
+- Upprepa QR för samma korg och kontrollera att koden är densamma. Avbryt med kassans knapp eller ESC och kontrollera att en ny QR ger en ny kod.
+- Bekräfta ett köp med kassans testflöde. Öppna Hämta kvitto i en separat webbläsarsession utan inloggning och kontrollera postnummer, priser och summa.
+- Verifiera med testkassa och en verklig mobil före produktionsdrift. Automatiserade tester ersätter Swish med en lokal testdubbel.

@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 from flask import Response, current_app, jsonify, request
 from flask_login import current_user, login_required
 
-from payment_records import create_pending_payment, remember_pending_payment
+from payment_records import create_pending_payment, mark_payment_qr_ready
 from sales_permissions import has_sales_access
 
 
@@ -68,11 +68,11 @@ def swish_qr_image():
         return jsonify({'error': str(exc)}), 400
 
     try:
-        payment_id, reference = create_pending_payment(amount)
+        payment_id, reference, code = create_pending_payment(items)
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 500
 
-    message = 'Referens: {}'.format(reference)
+    message = f'Referens: {reference} Kvitto: {code}'
     swish_payload = {
         'format': 'png',
         'payee': {
@@ -111,7 +111,8 @@ def swish_qr_image():
         current_app.logger.warning('Swish QR API could not be reached: %s', exc.reason)
         return jsonify({'error': 'Det gick inte att nå Swish QR-tjänst.'}), 502
 
-    remember_pending_payment(payment_id, items)
+    if not mark_payment_qr_ready(payment_id):
+        return jsonify({'error': 'Köpet är inte längre aktivt. Skapa en ny Swish-QR.'}), 409
 
     response = Response(qr_image, mimetype='image/png')
     response.headers['Cache-Control'] = 'no-store'

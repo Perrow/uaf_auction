@@ -17,6 +17,7 @@ def get_application():
     import payment_report_pdf
     import password_reset
     import post_limit
+    import receipt_routes
     import result_email
     import swish_qr
     from initial_admin import register_admin_command
@@ -35,6 +36,7 @@ def get_application():
     result_email.register_routes(app)
     extra_labels.register_routes(app)
     payment_records.register_routes(app)
+    receipt_routes.register_routes(app)
     payment_report_pdf.register_routes(app)
     password_reset.register_routes(app)
     event_prefill.register_routes(app)

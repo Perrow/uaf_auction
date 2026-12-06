@@ -40,7 +40,9 @@
         </div>
     </section>
 
-    <form action="{{ url_for('flea_market') }}" method="POST" id="flea_market_form">
+    <form action="{{ url_for('flea_market') }}" method="POST" id="flea_market_form"
+          data-swish-cancel-url="{{ url_for('cancel_flea_market_payment') }}">
+        <input type="hidden" name="checkout_payment_id" id="checkout_payment_id">
         <section class="card mb-4">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -181,9 +183,7 @@
             }
 
             function closeQrPopup() {
-                if (qrContainer) {
-                    qrContainer.classList.add('d-none');
-                }
+                qrContainer.dispatchEvent(new Event('cancel-swish-payment'));
                 if (qrCommandInput) {
                     qrCommandInput.value = '';
                 }

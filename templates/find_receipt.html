@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Hämta kvitto{% endblock %}
+{% block body %}
+<div class="container py-4">
+    <h1 class="h2 d-print-none">Hämta kvitto</h1>
+    <form method="post" class="mb-4 d-print-none">
+        <label for="receipt_code" class="form-label">Kvittokod från Swish-meddelandet</label>
+        <div class="d-flex flex-wrap gap-2">
+            <input id="receipt_code" name="receipt_code" type="text" class="form-control w-auto"
+                   required maxlength="22" size="24" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="submit" class="btn btn-primary">Hämta kvitto</button>
+        </div>
+    </form>
+    {% if error %}
+        <p class="alert alert-warning" role="alert">{{ error }}</p>
+    {% endif %}
+    {% if receipt %}
+        <article class="card">
+            <div class="card-body">
+                <h2 class="h3">Kvitto från fasta bordet</h2>
+                <p>{{ receipt[0] }}{% if receipt[1] %} · {{ receipt[1] }}{% endif %}</p>
+                <p>Köp registrerat {{ receipt[2] }}</p>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th scope="col">Post</th><th scope="col">Vara</th><th scope="col" class="text-end">Pris</th></tr></thead>
+                        <tbody>
+                            {% for number, name, cents in items %}
+                                <tr><td>{{ number }}</td><td>{{ name }}</td><td class="text-end text-nowrap">{{ money(cents) }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot><tr><th colspan="2" scope="row">Totalt</th><td class="text-end text-nowrap">{{ money(receipt[3]) }}</td></tr></tfoot>
+                    </table>
+                </div>
+                <p class="small mb-0">Kassan har registrerat köpet. Kontrollera genomförd betalning i Swish.</p>
+            </div>
+        </article>
+    {% endif %}
+</div>
+{% endblock %}

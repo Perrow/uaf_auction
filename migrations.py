@@ -403,9 +403,50 @@ def _add_soft_deleted_posts(conn):
         conn.execute("ALTER TABLE posts ADD COLUMN deleted_at TEXT")
 
 
+def _add_digital_receipts(conn):
+    conn.execute(
+        """CREATE TABLE pending_receipts (
+            checkout_token TEXT PRIMARY KEY,
+            cashier_id TEXT NOT NULL,
+            payment_id INTEGER NOT NULL UNIQUE,
+            items_signature TEXT NOT NULL,
+            receipt_code TEXT NOT NULL UNIQUE,
+            qr_ready INTEGER NOT NULL DEFAULT 0
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE digital_receipts (
+            receipt_code TEXT PRIMARY KEY,
+            event_name TEXT NOT NULL,
+            event_date TEXT,
+            sold_at TEXT NOT NULL,
+            reference TEXT NOT NULL,
+            total_cents INTEGER NOT NULL
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE digital_receipt_items (
+            receipt_code TEXT NOT NULL,
+            post_number INTEGER NOT NULL,
+            item_name TEXT NOT NULL,
+            price_cents INTEGER NOT NULL,
+            PRIMARY KEY (receipt_code, post_number)
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE receipt_lookup_limits (
+            client_key TEXT PRIMARY KEY,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL
+        )"""
+    )
+    conn.execute("CREATE INDEX idx_receipt_lookup_expiry ON receipt_lookup_limits(expires_at)")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
+    _add_digital_receipts,
 )
 
 
