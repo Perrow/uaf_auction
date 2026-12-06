@@ -1,0 +1,215 @@
+"""Auction, display and cashier views and their shared lookups."""
+
+import time
+
+from flask import flash, jsonify, render_template, request
+from flask_login import current_user
+
+from database import database_connection
+
+
+def register_routes(app, admin_required):
+    """Register sales views with their existing URLs and endpoint names."""
+    for view in (display_two, display_two_next, display_one):
+        app.add_url_rule(f"/{view.__name__}", view_func=admin_required(view))
+    app.add_url_rule("/auktion", view_func=admin_required(auction), methods=["GET", "POST"])
+    app.add_url_rule("/loppis", view_func=admin_required(flea_market), methods=["GET", "POST"])
+
+    app.add_url_rule("/json_get_type/<type_nr>", view_func=json_get_type)
+    app.add_url_rule("/json/<post_id>", view_func=get_json)
+    app.add_url_rule("/json_get_sell_types", view_func=json_get_sell_types)
+    app.add_url_rule("/json_sold", view_func=json_sold)
+
+
+def display_two():
+    """
+    A page for displaying current and next post on an projector or something
+    """
+    return render_template('display_two.html')
+
+
+def display_two_next():
+    """
+    A local companion view showing full information for the next Display two post.
+    """
+    return render_template('display_two_next.html')
+
+
+def display_one():
+    """
+    A page for displaying current post on an projector or something
+    """
+    return render_template('display_one.html')
+
+
+def auction():
+    """
+    Shows the auction form and updates the database with the price it sold for and the sale type
+    :return:
+    """
+    if request.method == 'POST':
+        post_id = request.form['post_id']
+        price = request.form['price']
+        sale_type = request.form['sale_type']
+        sold = False
+        unsold = False
+        if request.form['submit'] == 'Osåld':
+            unsold = True
+        elif request.form['submit'] == 'Skicka':
+            sold = True
+
+        with database_connection() as conn:
+            cur = conn.cursor()
+            if sold:
+                if post_id != "":
+                    cur.execute("UPDATE Posts SET sold_price=?, sold_on=?, time_stamp_sold=? WHERE obj_id=?", (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), post_id))
+                    flash("Post {} registrerad som såld.".format(post_id))
+            if unsold:
+                if post_id != "":
+                    cur.execute("UPDATE Posts SET sold_on=?, time_stamp_sold=? WHERE obj_id=?", ("unsold", time.strftime("%Y-%m-%d %H:%M:%S"), post_id))
+
+    sold_statistic = get_sold_statistic()
+    return render_template('auktion.html', sold_statistic=sold_statistic)
+
+
+def flea_market():
+    """
+    Handles the sale of posts at the fixed price table / fleamarket. Updates the sold post with the price and the sale type
+    :return:
+    """
+    post_ids = request.form.getlist('post_id')
+    prices = request.form.getlist('price')
+    sold_items = zip(post_ids, prices)
+    sale_type = "fasta bordet"
+    clerk_id = current_user.get_id()
+
+    with database_connection() as conn:
+        cur = conn.cursor()
+        for post_id, price in sold_items:
+            if post_id != "":
+                cur.execute("UPDATE Posts SET sold_price=?, sold_on=?, time_stamp_sold=?, sold_by=? WHERE obj_id=?", (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), clerk_id, post_id))
+                flash("Post {} registrerad som såld för {} kronor.".format(post_id, price))
+
+    sold_statistic = get_sold_statistic()
+    return render_template('flea_market.html', sold_statistic=sold_statistic)
+
+
+def json_get_type(type_nr):
+    """
+    Returns the type for a type_id as a jsonobject. Useful for javascript to know if a sell type is an auction or a fixed price
+    :param type_nr: id of seller type
+    :return: a json object
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT sale_type, scientific_name_obligatory, display_scientific_name_input FROM used_types WHERE type_id=?", (type_nr,))
+
+        columns = [d[0] for d in cur.description]
+        sql_result = cur.fetchall()
+
+        if sql_result:
+            result = [dict(zip(columns, row)) for row in sql_result]
+            return jsonify(result[0])
+        else:
+            return jsonify({"error": "id not found"})
+
+
+def get_json(post_id):
+    """
+    Returns post data as a jsonobject.
+    Used by the auction and fleamarket pages to fetch information about the current post
+    :param post_id: id for post to retrun
+    :return: json object
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+
+        cur.execute("""
+        SELECT posts.obj_id, sellers.name, posts.description, posts.scientific_name, posts.plain_name,
+            posts.sold_on, posts.fixed_price, posts.sold_price, used_types.sale_type as type, posts.minimum_price,
+            posts.is_checked_in, posts.is_closed
+        FROM sellers
+        INNER JOIN posts
+        ON sellers.seller_id=posts.seller_id
+            INNER JOIN used_types
+            ON posts.type=used_types.type_id
+        WHERE posts.obj_id=? """, (post_id,))
+
+        columns = [d[0] for d in cur.description]
+        sql_result = cur.fetchall()
+
+        if sql_result:
+            result = [dict(zip(columns, row)) for row in sql_result]
+            return jsonify(result[0])
+        else:
+
+            return jsonify({"error": "id not found"})
+
+
+def json_get_sell_types():
+    """
+    Returns the type for a type_id as a jsonobject. Useful for javascript to know if a sell type is an auction or a fixed price
+    :return: a json object
+    """
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("""SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input FROM used_types""")
+
+        columns = [d[0] for d in cur.description]
+        sql_result = cur.fetchall()
+
+        if sql_result:
+            result = [dict(zip(columns, row)) for row in sql_result]
+            return jsonify(result)
+        else:
+            return jsonify({"error": "id not found"})
+
+
+def json_sold():
+    """
+    Json generation of nr of sold post at auction and fleamarket and total nr of posts, total auction and total fleamarket.
+    """
+    sold_stat = get_sold_statistic()
+    sold_stat_dict = {"total": sold_stat[0], "total_auction": sold_stat[1], "sold_auction": sold_stat[2], "sold_auction_percent": sold_stat[3], "total_fleamarket": sold_stat[4], "sold_fleamarket": sold_stat[5], "sold_fleamarket_percent": sold_stat[6]}
+
+    return jsonify(sold_stat_dict)
+
+
+def get_sold_statistic():
+    with database_connection() as conn:
+        cur = conn.cursor()
+        cur.execute("""SELECT "total_" || all_types.sale_type, count(posts.type) FROM posts
+                      INNER JOIN all_types
+                      ON posts.type=all_types.type_id
+                      GROUP BY all_types.sale_type
+
+                      UNION ALL
+
+                      SELECT "sold_on_" || sold_on, count(sold_price) AS nr_sold FROM posts GROUP BY sold_on""")
+
+        sql_result = cur.fetchall()
+        total_auction = 0
+        total_fleamarket = 0
+        sold_auction = 0
+        sold_fleamarket = 0
+        for row in sql_result:
+            if row[0] == "total_auction":
+                total_auction = row[1]
+            if row[0] == "sold_on_auktion":
+                sold_auction = row[1]
+            if row[0] == "total_fixed_price":
+                total_fleamarket = row[1]
+            if row[0] == "sold_on_fasta bordet":
+                sold_fleamarket = row[1]
+        total = total_auction + total_fleamarket
+        if total_auction > 0:
+            sold_auction_percent = sold_auction / float(total_auction) * 100
+        else:
+            sold_auction_percent = 0
+        if total_fleamarket > 0:
+            sold_fleamarket_percent = sold_fleamarket / float(total_fleamarket) * 100
+        else:
+            sold_fleamarket_percent = 0
+        # result = {"total": total, "total_auction": total_auction, "sold_auction": sold_auction, "sold_auction_percent": sold_auction_percent, "total_fleamarket": total_fleamarket, "sold_fleamarket": sold_fleamarket, "sold_fleamarket_percent": sold_fleamarket_percent}
+        result = [total, total_auction, sold_auction, sold_auction_percent, total_fleamarket, sold_fleamarket, sold_fleamarket_percent]
+        return result

@@ -57,7 +57,7 @@ def test_closed_registration_blocks_seller_edit_and_delete(client, login, databa
 
 
 def test_labels_preview_and_print_status(client, login, database, monkeypatch):
-    import uaf
+    import server_printing
 
     _, query = database
     query("INSERT INTO extra_labels (post_id, text, fee) VALUES (102, 'Extra beskrivning', 10)")
@@ -77,7 +77,7 @@ def test_labels_preview_and_print_status(client, login, database, monkeypatch):
     assert query("SELECT DISTINCT label_printed FROM posts") == [("no",)]
 
     jobs = []
-    monkeypatch.setattr(uaf, "server_print", lambda pdf, printer: jobs.append((pdf, printer)))
+    monkeypatch.setattr(server_printing, "server_print", lambda pdf, printer: jobs.append((pdf, printer)))
     assert client.get("/all_labels_print/2").status_code == 204
     assert jobs[0][0].startswith(b"%PDF")
     assert jobs[0][1] == "label"

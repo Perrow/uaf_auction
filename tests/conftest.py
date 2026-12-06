@@ -96,7 +96,7 @@ def app(database, monkeypatch, request):
 
     import smtplib
     import swish_qr
-    import uaf
+    import server_printing
 
     def unexpected_external_call(*args, **kwargs):
         pytest.fail("External calls must be mocked in tests")
@@ -104,7 +104,7 @@ def app(database, monkeypatch, request):
     for name in ("SMTP", "SMTP_SSL"):
         monkeypatch.setattr(smtplib, name, unexpected_external_call)
     monkeypatch.setattr(swish_qr, "urlopen", unexpected_external_call)
-    monkeypatch.setattr(uaf, "server_print", unexpected_external_call)
+    monkeypatch.setattr(server_printing, "server_print", unexpected_external_call)
     return application
 
 
