@@ -6,6 +6,8 @@ import argparse
 import ast
 import random
 import sqlite3
+
+from post_numbers import next_post_number
 import sys
 import time
 from pathlib import Path
@@ -204,6 +206,9 @@ def generate_post_values(fake, seller_id, used_type):
 
 def create_posts(conn, fake, sellers, used_types, count):
     cur = conn.cursor()
+    numbered = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_number_sequences'"
+    ).fetchone()
     seller_ids = [seller[0] for seller in sellers]
 
     for index in range(count):
@@ -211,15 +216,16 @@ def create_posts(conn, fake, sellers, used_types, count):
         seller_id = seller_ids[index % len(seller_ids)]
         used_type = random.choice(used_types)
         values = generate_post_values(fake, seller_id, used_type)
+        post_id = next_post_number(conn, used_type[2]) if numbered else None
         cur.execute(
             """
             INSERT INTO posts (
-                seller_id, scientific_name, plain_name, quantity, description,
+                obj_id, seller_id, scientific_name, plain_name, quantity, description,
                 type, minimum_price, fixed_price, time_stamp_registration,
                 label_printed, is_checked_in, is_closed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            values,
+            (post_id, *values),
         )
 
 

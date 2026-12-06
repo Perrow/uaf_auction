@@ -7,12 +7,14 @@ from admin_routes import send_email
 from database import database_connection
 from event_routes import is_registration_open
 from extra_labels import save_post_extra_label
+from post_numbers import PostNumberExhausted
 from post_permissions import can_manage_post
 from post_registration import register_posts
 from registration_deadline import get_seller_registration_status
 
 
 def register_routes(app, admin_required):
+    app.register_error_handler(PostNumberExhausted, _post_number_exhausted)
     routes = (
         (('/admin_register_many_posts',), admin_register_many_posts, admin_required, ('GET', 'POST')),
         (('/register_many_posts',), register_many_posts, login_required, ('GET', 'POST')),
@@ -29,6 +31,10 @@ def register_routes(app, admin_required):
         protected_view = permission(view) if permission else view
         for url in urls:
             app.add_url_rule(url, view_func=protected_view, methods=methods)
+
+
+def _post_number_exhausted(error):
+    return "Nummerserien är full. Inga poster registrerades.", 409
 
 
 def _selected_extra_label_indexes(row_count):

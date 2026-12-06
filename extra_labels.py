@@ -92,7 +92,7 @@ def _extra_label_fits(post_id):
     return fits
 
 
-def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
+def get_label_document(selected_id=None, only_printed=False, mark_printed=False):
     with database_connection() as conn:
         cur = conn.cursor()
 
@@ -149,7 +149,7 @@ def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
 
             post_data = []
             for post in posts:
-                printed_labels.append(str(post[0]))
+                printed_labels.append(post[0])
                 ordinary = [
                     post[0],
                     post[1],
@@ -174,7 +174,7 @@ def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
                 printed_labels,
             )
 
-    return labels.make_pdf(data)
+    return labels.make_pdf(data), printed_labels
 
 
 def register_routes(app):
