@@ -463,10 +463,23 @@ def _add_post_messages(conn):
     conn.execute("CREATE INDEX idx_post_message_items_post ON post_message_items(post_id)")
 
 
+def _add_account_email_changes(conn):
+    conn.execute(
+        """CREATE TABLE pending_account_email_changes (
+            seller_id INTEGER PRIMARY KEY,
+            previous_email TEXT,
+            new_email TEXT NOT NULL,
+            password_fingerprint TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at INTEGER NOT NULL
+        )"""
+    )
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
-    _add_digital_receipts, _add_post_messages,
+    _add_digital_receipts, _add_post_messages, _add_account_email_changes,
 )
 
 
