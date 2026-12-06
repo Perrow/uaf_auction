@@ -245,7 +245,26 @@ class ZLabels(object):
         text.textOut(currency)
         canvas.drawText(text)
 
-    def make_pdf(self, data, debug=False):
+    def _draw_seller_divider(self, canvas, count, seller_id, seller_name, *, full_row):
+        row = count // 3
+        top = self.paper_height - self.paper_top_bottom_margin - row * self.label_height
+        left = self.paper_left_right_margin
+        columns = 3 if full_row else 1
+        width = columns * self.label_width + (columns - 1) * self.label_spacing
+        center = left + width / 2
+        text_width = width - 2 * (self.printer_margin + 2 * mm)
+        font_size = 14 if full_row else 11
+        canvas.setFont(self.bold_font, font_size)
+        if full_row:
+            title = self.truncate_str(f"Säljare {seller_id} – {seller_name}", text_width, self.bold_font, font_size)
+            canvas.drawCentredString(center, top - self.label_height / 2, title)
+        else:
+            title = f"Säljare {seller_id}"
+            name = self.truncate_str(seller_name or "", text_width, self.bold_font, font_size)
+            canvas.drawCentredString(center, top - self.label_height / 2 + 2 * mm, title)
+            canvas.drawCentredString(center, top - self.label_height / 2 - 3 * mm, name)
+
+    def make_pdf(self, data, debug=False, *, seller_dividers=False):
         """
         Make the label pdf
         :param data: the data to generate labels from
@@ -280,6 +299,19 @@ class ZLabels(object):
             seller_name = seller[1]
             seller_phone = seller[2]
             seller_society = seller[3]
+            if seller_dividers:
+                if count >= 24:
+                    canvas.showPage()
+                    count = 0
+
+                if count:
+                    # Use the divider row already reserved before this seller.
+                    self._draw_seller_divider(canvas, count - 3, seller_id, seller_name, full_row=True)
+                elif len(seller[4]) % 3:
+                    # A leading label fits in the rows already occupied by the seller.
+                    self._draw_seller_divider(canvas, count, seller_id, seller_name, full_row=False)
+                    count += 1
+
             # Loop over the sellers items
             for post in seller[4]:
                 post_id = post[0]
