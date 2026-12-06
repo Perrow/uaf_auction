@@ -5,7 +5,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
         <div>
             <h1 class="mb-1">{{ heading }}</h1>
-            <div class="text-body-secondary">Antal poster: {{ total_posts }} · Auktion: {{ auction_posts }} · Fastpris: {{ fixed_price_posts }}</div>
+            <div class="text-body-secondary">Antal poster: {{ total_posts }} · Auktion: {{ auction_posts }}{% if max_auction_posts is not none %} · Registreringsgräns: {{ registered_auction_posts }} av {{ max_auction_posts }} auktionsposter{% endif %} · Fastpris: {{ fixed_price_posts }}</div>
         </div>
     </div>
 
