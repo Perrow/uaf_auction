@@ -20,6 +20,7 @@ from email.mime.text import MIMEText
 from auction_finance import calculate_commission, calculate_seller_settlement, get_seller_extra_label_fees
 from post_registration import register_posts
 from post_permissions import can_manage_post
+import seller_routes
 import user_model
 from extra_labels import get_labels_pdf
 import make_compilation_pdf
@@ -605,138 +606,7 @@ def edit_post(post_id=None):
                 return redirect(url_for('list_my_posts'))
 
 
-@app.route('/list_seller_actions')
-@admin_required
-def list_seller_actions():
-    """
-    Page for listing all sellers in the database
-    """
-
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
-                 LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
-        cur.execute(sql)
-        result = cur.fetchall()
-    return render_template('list_seller_actions.html', data=result)
-
-
-@app.route('/list_seller_checkin')
-@admin_required
-def list_seller_checkin():
-    """
-    Page for listing all sellers in the database
-    """
-
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        sql = """SELECT cast(sellers.seller_id as text), sellers.name, count(posts.obj_id) as num_posts, 
-                    has_checked_in, sellers.is_closed FROM sellers
-                 LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
-        cur.execute(sql)
-        result = cur.fetchall()
-    return render_template('list_seller_checkin.html', data=result)
-
-
-@app.route('/list_seller_info')
-@admin_required
-def list_seller_info():
-    """
-    Page for listing all sellers in the database
-    """
-
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
-                 LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
-        cur.execute(sql)
-        result = cur.fetchall()
-    return render_template('list_seller_info.html', data=result)
-
-
-@app.route('/delete_seller')
-@app.route('/delete_seller/<seller_id>')
-@admin_required
-def delete_seller(seller_id=None):
-    """
-    Deletes a seller from the database
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            delete_seller_sql = "DELETE FROM sellers WHERE seller_id=?"
-            cur.execute(delete_seller_sql, [seller_id])
-            delete_posts_sql = "DELETE FROM posts WHERE seller_id=?"
-            cur.execute(delete_posts_sql, [seller_id])
-    return redirect(url_for('list_seller_actions'))
-
-
-@app.route('/check_in_seller')
-@app.route('/check_in_seller/<seller_id>')
-@admin_required
-def check_in_seller(seller_id=None):
-    """
-    Marks a seller as checked in at the event
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            checkin_seller_sql = 'UPDATE sellers SET has_checked_in = "yes" WHERE seller_id=?'
-            cur.execute(checkin_seller_sql, [seller_id])
-            checkin_posts_sql = 'UPDATE posts SET is_checked_in = "yes" WHERE seller_id=?'
-            cur.execute(checkin_posts_sql, [seller_id])
-    return redirect(url_for('list_seller_checkin'))
-
-
-@app.route('/check_out_seller')
-@app.route('/check_out_seller/<seller_id>')
-@admin_required
-def check_out_seller(seller_id=None):
-    """
-    Marks a seller as not checked in at the event
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            checkin_seller_sql = 'UPDATE sellers SET has_checked_in = "no" WHERE seller_id=?'
-            cur.execute(checkin_seller_sql, [seller_id])
-            checkin_posts_sql = 'UPDATE posts SET is_checked_in = "no" WHERE seller_id=?'
-            cur.execute(checkin_posts_sql, [seller_id])
-    return redirect(url_for('list_seller_checkin'))
-
-
-@app.route('/close_seller')
-@app.route('/close_seller/<seller_id>')
-@admin_required
-def close_seller(seller_id=None):
-    """
-    Marks a seller as closed at the event. ie left early for some reason,
-    """
-    print("Close seller")
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            checkin_posts_sql = 'UPDATE posts SET is_closed = "yes" WHERE seller_id=?'
-            cur.execute(checkin_posts_sql, [seller_id])
-            checkin_seller_sql = 'UPDATE sellers SET is_closed = "yes" WHERE seller_id=?'
-            cur.execute(checkin_seller_sql, [seller_id])
-    return redirect(request.referrer)
-
-@app.route('/unclose_seller')
-@app.route('/unclose_seller/<seller_id>')
-@admin_required
-def unclose_seller(seller_id=None):
-    """
-    Marks a seller as not closed at the event. FOr correcting closed sellers.
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            checkin_posts_sql = 'UPDATE posts SET is_closed = "no" WHERE seller_id=?'
-            cur.execute(checkin_posts_sql, [seller_id])
-            checkin_seller_sql = 'UPDATE sellers SET is_closed = "no" WHERE seller_id=?'
-            cur.execute(checkin_seller_sql, [seller_id])
-    return redirect(request.referrer)
+seller_routes.register_routes(app, admin_required)
 
 
 @app.route('/check_in_post')
@@ -767,36 +637,6 @@ def check_out_post(post_id=None):
             checkin_seller_sql = 'UPDATE posts SET is_checked_in = "no" WHERE obj_id=?'
             cur.execute(checkin_seller_sql, [post_id])
         return redirect(request.referrer)
-
-
-@app.route('/make_admin')
-@app.route('/make_admin/<seller_id>')
-@admin_required
-def make_admin(seller_id=None):
-    """
-    Makes a seller admin
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            make_admin_sql = "UPDATE sellers SET isAdmin = 'yes'  WHERE seller_id=?"
-            cur.execute(make_admin_sql, [seller_id])
-    return redirect(url_for('list_seller_actions'))
-
-
-@app.route('/demote_admin')
-@app.route('/demote_admin/<seller_id>')
-@admin_required
-def demote_admin(seller_id=None):
-    """
-    Makes a admin basic seller
-    """
-    with database_connection(app=app) as conn:
-        cur = conn.cursor()
-        if seller_id:
-            make_admin_sql = "UPDATE sellers SET isAdmin = 'no'  WHERE seller_id=?"
-            cur.execute(make_admin_sql, seller_id)
-    return redirect(url_for('list_seller_actions'))
 
 
 @app.route('/reports')
