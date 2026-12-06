@@ -107,7 +107,7 @@ def test_pdf_confirmation_ignores_posts_registered_after_download(client, login,
     ]
 
 
-def test_ids_continue_after_deletion_and_event_reset(client, login, database):
+def test_ids_restart_between_events(client, login, database):
     _, query = database
     assert login("admin").status_code == 302
     for category in (1, 2):
@@ -131,7 +131,7 @@ def test_ids_continue_after_deletion_and_event_reset(client, login, database):
             **post_form(category, "Registrerad i nästa tillfälle"), "seller_select": "1",
         }).status_code == 200
     assert query("SELECT obj_id FROM posts ORDER BY obj_id") == [
-        (104,), (FIXED_PRICE_START + 1,),
+        (1,), (FIXED_PRICE_START,),
     ]
     assert client.post("/confirm_label_print", data={"download_token": old_token}).status_code == 409
     assert query("SELECT DISTINCT label_printed FROM posts") == [("no",)]
