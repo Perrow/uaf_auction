@@ -53,12 +53,10 @@ def test_all_posts_shows_configured_limit_independent_of_filter(client, database
     query("UPDATE used_types SET is_auction = 1 WHERE type_id = 1")
     query("UPDATE auction_info SET max_registered_posts = 500")
     html = client.get("/list", query_string={"sale_type": sale_type}).get_data(as_text=True)
-    assert "Registreringsgräns: 1 av 500 auktionsposter" in html
-    assert "Fastpris: 1" in html
+    assert "Antal poster: 2 · Auktion: 1 av 500 · Fastpris: 1" in html
     query("UPDATE posts SET deleted_at = '2026-12-06' WHERE obj_id = 101")
     html = client.get("/list").get_data(as_text=True)
-    assert "Auktion: 0" in html
-    assert "Registreringsgräns: 1 av 500 auktionsposter" in html
+    assert "Antal poster: 1 · Auktion: 1 av 500 · Fastpris: 1" in html
     query("UPDATE auction_info SET max_registered_posts = NULL")
     html = client.get("/list").get_data(as_text=True)
-    assert "Registreringsgräns:" not in html
+    assert "Antal poster: 1 · Auktion: 0 · Fastpris: 1" in html
