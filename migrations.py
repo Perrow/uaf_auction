@@ -1,7 +1,7 @@
 """Versioned SQLite migrations for the application database."""
 
 from database import database_connection
-from post_numbers import create_post_number_sequences
+from post_numbers import create_post_number_sequences, configure_event_number_sequences
 
 
 _CORE_SCHEMA = (
@@ -480,6 +480,7 @@ _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
     _add_digital_receipts, _add_post_messages, _add_account_email_changes,
+    configure_event_number_sequences,
 )
 
 
