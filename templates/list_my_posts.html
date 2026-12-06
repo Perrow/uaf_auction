@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %} Postlista {% endblock %}
 {% block body %}
-<div class="container py-4">
+<div class="container py-4" {% if print_labels %}data-label-download-scope{% endif %}>
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
         <div>
             <h1 class="mb-1">{{ heading }}</h1>
@@ -14,12 +14,14 @@
                         <i class="fa fa-plus" aria-hidden="true"></i> Registrera fler poster
                     </a>
                 {% endif %}
-                <a class="btn btn-outline-primary" href="{{ url_for('my_labels') }}/{{ user }}">
+                <a class="btn btn-outline-primary js-label-pdf" data-label-kind="dina etiketter" href="{{ url_for('my_labels', selected_id=user) }}">
                     <i class="fa fa-file-pdf-o" aria-hidden="true"></i> Skapa etikett-PDF
                 </a>
             </div>
         {% endif %}
     </div>
+
+    {% if print_labels %}{% include "_label_print_confirmation.html" %}{% endif %}
 
     {% if data %}
         <p class="text-body-secondary">
@@ -205,6 +207,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+{% if print_labels %}<script src="{{ url_for('static', filename='js/label_downloads.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/sort_tables.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {

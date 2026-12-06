@@ -22,7 +22,7 @@ def register_routes(app, admin_required):
     unprinted_labels_server_print_view = admin_required(unprinted_labels_server_print)
     my_labels_view = login_required(my_labels)
     app.add_url_rule(
-        "/confirm_label_print", view_func=admin_required(confirm_label_print), methods=["POST"],
+        "/confirm_label_print", view_func=login_required(confirm_label_print), methods=["POST"],
     )
 
     routes = (
@@ -72,15 +72,10 @@ def my_labels(selected_id=None):
     """
     cur_id = current_user.get_id()
     if cur_id == selected_id:
-        pdf, _ = get_label_document(selected_id)
+        return _download_labels(selected_id, unprinted_only=False)
 
-        response = make_response(pdf)
-        response.headers['Content-Disposition'] = "attachment; filename=labels.pdf"
-        response.mimetype = 'application/pdf'
-        return response
-    else:
-        flash("Du kan inte skriva ut andras etiketter")
-        return redirect(url_for('list_my_posts'))
+    flash("Du kan inte skriva ut andras etiketter")
+    return redirect(url_for('list_my_posts'))
 
 
 

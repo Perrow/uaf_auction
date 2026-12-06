@@ -42,7 +42,7 @@
                         <h2 class="modal-title fs-5" id="seller-title-{{ row[8] }}">{{ row[0] }}</h2>
                         <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Stäng"></button>
                     </div>
-                    <div class="modal-body">
+                    <div class="modal-body" data-label-download-scope>
                         <h3 class="h6">Säljaruppgifter</h3>
                         <dl class="row text-break mb-4">
                             <dt class="col-sm-4">Säljarnummer</dt><dd class="col-sm-8">{{ row[8] }}</dd>
@@ -56,12 +56,14 @@
                         <h3 class="h6">Poster och etiketter</h3>
                         <ul>
                             <li><a href="{{ url_for('list_seller_posts', seller_id=row[6]) }}">Visa säljarens poster</a></li>
-                            <li><a href="{{ url_for('labels_view', selected_id=row[6]) }}">Hämta alla etiketter som PDF</a></li>
-                            <li><a href="{{ url_for('unprinted_labels', selected_id=row[6]) }}">Hämta outskrivna etiketter som PDF</a></li>
+                            <li><a class="js-label-pdf" data-label-kind="alla etiketter" href="{{ url_for('labels_view', selected_id=row[6]) }}">Hämta alla etiketter som PDF</a></li>
+                            <li><a class="js-label-pdf" data-label-kind="outskrivna etiketter" href="{{ url_for('unprinted_labels', selected_id=row[6]) }}">Hämta outskrivna etiketter som PDF</a></li>
                             <li><a href="{{ url_for('labels_server_print', selected_id=row[6]) }}">Skriv ut alla etiketter</a></li>
                             <li><a href="{{ url_for('unprinted_labels_server_print', selected_id=row[6]) }}">Skriv ut outskrivna etiketter</a></li>
                             <li><a href="{{ url_for('reset_printed_labels', selected_id=row[6]) }}">Markera etiketterna som outskrivna</a></li>
                         </ul>
+
+                        {% include "_label_print_confirmation.html" %}
 
                         <h3 class="h6">Kvitto och resultat</h3>
                         <ul>
@@ -105,6 +107,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/label_downloads.js') }}"></script>
 <script src="{{ url_for('static', filename='js/sort_tables.js') }}"></script>
 <script src="{{ url_for('static', filename='js/seller_dialog.js') }}"></script>
 {% endblock %}
