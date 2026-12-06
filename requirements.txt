@@ -4,3 +4,5 @@ bcrypt
 reportlab
 PyMuPDF
 Faker
+
+tzdata; sys_platform == "win32"

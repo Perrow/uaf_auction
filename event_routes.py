@@ -1,12 +1,14 @@
 """Auction event management and registration settings."""
 
 import time
+from datetime import datetime
 
 import bcrypt
 from flask import flash, redirect, render_template, request, session, url_for
 
 from database import database_connection
 from payment_records import SESSION_KEY as PAYMENT_SESSION_KEY
+from registration_deadline import EVENT_TIMEZONE, parse_local_deadline
 
 
 def register_routes(app, admin_required):
@@ -132,12 +134,12 @@ def edit_event():
 
         with database_connection() as conn:
             cur = conn.cursor()
-            cur.execute("SELECT registration_open, max_registered_posts FROM auction_info")
-            registration_open, max_registered_posts = cur.fetchone()
+            cur.execute("SELECT registration_open, max_registered_posts, registration_deadline_utc FROM auction_info")
+            registration_open, max_registered_posts, registration_deadline_utc = cur.fetchone()
             cur.execute('DELETE FROM auction_info')
-            auction_info = [hosting_association, hosting_association_abrv, city, event_name, year, date, commission, event_description, registration_open, extra_label_fee, max_registered_posts]
+            auction_info = [hosting_association, hosting_association_abrv, city, event_name, year, date, commission, event_description, registration_open, extra_label_fee, max_registered_posts, registration_deadline_utc]
 
-            cur.execute("INSERT INTO auction_info (hosting_association, hosting_association_abrv, city, event_name, year, date, commission, description, registration_open, extra_label_fee, max_registered_posts) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", auction_info)
+            cur.execute("INSERT INTO auction_info (hosting_association, hosting_association_abrv, city, event_name, year, date, commission, description, registration_open, extra_label_fee, max_registered_posts, registration_deadline_utc) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", auction_info)
 
             cur.execute('DELETE FROM used_types')
             sql = "SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input, is_auction FROM all_types WHERE type_id in ({})".format(", ".join(["?"] * len(selected_types)))
@@ -179,20 +181,35 @@ def open_close_registration():
     :return:
     """
     if request.method == 'POST':
-        close_registration_button = request.form.get('close_registration_button', None)
-        open_registration_button = request.form.get('open_registration_button', None)
-        open_close = ""
-        if close_registration_button is not None:
-            flash("Föranmälan är: {}".format("stängd"))
-            open_close = "no"
-        if open_registration_button is not None:
-            flash("Föranmälan är: {}".format("öppen"))
-            open_close = "yes"
-        with database_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("UPDATE auction_info SET registration_open = ?", [open_close])
-            conn.commit()
+        if 'save_deadline' in request.form:
+            try:
+                deadline = parse_local_deadline(request.form.get("registration_deadline", "").strip())
+            except ValueError as error:
+                flash(str(error), "danger")
+                return redirect(url_for("open_close_registration"))
+            with database_connection() as conn:
+                conn.execute("UPDATE auction_info SET registration_deadline_utc = ?", (deadline,))
+            flash("Stopptiden är sparad." if deadline else "Stopptiden är borttagen.")
+            return redirect(url_for("open_close_registration"))
 
+        if 'close_registration_button' in request.form:
+            open_close = "no"
+        elif 'open_registration_button' in request.form:
+            open_close = "yes"
+        else:
+            return redirect(url_for("open_close_registration"))
+
+        with database_connection() as conn:
+            conn.execute("UPDATE auction_info SET registration_open = ?", (open_close,))
+        flash("Föranmälan är öppen." if open_close == "yes" else "Föranmälan är stängd.")
         return redirect(url_for('index'))
-    else:
-        return render_template('open_close_registration.html', registration_open=is_registration_open())
+
+    with database_connection() as conn:
+        row = conn.execute("SELECT registration_deadline_utc FROM auction_info").fetchone()
+        deadline = datetime.fromisoformat(row[0]).astimezone(EVENT_TIMEZONE) if row and row[0] else None
+        registration_open = is_registration_open(conn)
+    return render_template(
+        'open_close_registration.html',
+        registration_open=registration_open,
+        registration_deadline=deadline.strftime("%Y-%m-%dT%H:%M") if deadline else "",
+    )

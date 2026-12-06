@@ -13,7 +13,7 @@ This program are to be used during an auction or a fleamarket by an aquarium clu
 
 ## Requirements
 
-This is a client server program written in Python 3.5, HTML5, JavaScript and CSS with Bootstrap. 
+This is a client server program written in Python (tested with Python 3.12), HTML5, JavaScript and CSS with Bootstrap.
 It is meant to be run on a Linux (tested on Ubuntu) server with Apache, but should run on other python compatible servers.
 
 ### Install and setup of webserver on Linux (Ubuntu / Raspbian)

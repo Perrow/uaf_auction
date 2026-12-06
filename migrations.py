@@ -356,7 +356,14 @@ def _add_cashier_role(conn):
         conn.execute("ALTER TABLE sellers ADD COLUMN is_cashier INTEGER NOT NULL DEFAULT 0")
 
 
-_MIGRATIONS = (_create_core_tables, _upgrade_extensions, _add_cashier_role)
+def _add_registration_deadline(conn):
+    if "registration_deadline_utc" not in _table_columns(conn.cursor(), "auction_info"):
+        conn.execute("ALTER TABLE auction_info ADD COLUMN registration_deadline_utc TEXT")
+
+
+_MIGRATIONS = (
+    _create_core_tables, _upgrade_extensions, _add_cashier_role, _add_registration_deadline,
+)
 
 
 def migrate_database(app):
