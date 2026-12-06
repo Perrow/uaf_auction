@@ -169,7 +169,7 @@ def test_upgrade_preserves_existing_large_numbers(database):
     app = Flask(__name__)
     app.config["DATABASE"] = path
     with database_connection(app, immediate=True) as conn:
-        for version, migration in enumerate(migrations._MIGRATIONS[:-1], 1):
+        for version, migration in enumerate(migrations._MIGRATIONS[:10], 1):
             migration(conn)
             conn.execute(f"PRAGMA user_version = {version}")
         conn.execute("INSERT INTO posts (obj_id, seller_id, type) VALUES (100000, 2, '2')")
@@ -185,3 +185,34 @@ def test_upgrade_preserves_existing_large_numbers(database):
         import pytest
         with pytest.raises(PostNumberExhausted):
             next_post_number(conn, "fixed_price")
+
+
+def test_repairs_already_migrated_empty_fixed_price_series(database):
+    path, query = database
+    app = Flask(__name__)
+    app.config["DATABASE"] = path
+    with database_connection(app, immediate=True) as conn:
+        for version, migration in enumerate(migrations._MIGRATIONS[:11], 1):
+            migration(conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+        conn.execute("UPDATE post_number_sequences SET last_id = 9999 WHERE sale_type = 'fixed_price'")
+    migrations.migrate_database(app)
+    migrations.migrate_database(app)
+    assert query("SELECT obj_id FROM posts ORDER BY obj_id") == [(101,), (102,)]
+    with database_connection(app, immediate=True) as conn:
+        assert next_post_number(conn, "fixed_price") == 1000
+
+
+def test_repair_does_not_reuse_deleted_four_digit_numbers(database):
+    path, query = database
+    app = Flask(__name__)
+    app.config["DATABASE"] = path
+    with database_connection(app, immediate=True) as conn:
+        for version, migration in enumerate(migrations._MIGRATIONS[:11], 1):
+            migration(conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+        conn.execute("INSERT INTO posts (obj_id, seller_id, type) VALUES (9999, 2, '2')")
+        conn.execute("DELETE FROM posts WHERE obj_id = 9999")
+        conn.execute("UPDATE post_number_sequences SET last_id = 9999 WHERE sale_type = 'fixed_price'")
+    migrations.migrate_database(app)
+    assert query("SELECT last_id FROM post_number_sequences WHERE sale_type = 'fixed_price'") == [(9999,)]
