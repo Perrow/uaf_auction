@@ -193,6 +193,15 @@ thead .sorting_desc {
 }
 
 
+.label-preview-button {
+    cursor: zoom-in;
+}
+
+.label-preview-button:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 3px;
+}
+
 .label-preview-stack {
     position: relative;
     display: inline-block;
