@@ -2,15 +2,12 @@
 
 """Prefill the new-event form with current event and administrator data."""
 
-import sqlite3
+from database import database_connection
+
 from functools import wraps
 
-from flask import current_app, render_template, request
+from flask import render_template, request
 from flask_login import current_user
-
-
-def _database_path():
-    return current_app.config['DATABASE']
 
 
 def _wrap_create_event(original_view):
@@ -22,8 +19,7 @@ def _wrap_create_event(original_view):
         if not current_user.is_authenticated or not getattr(current_user, 'is_admin', False):
             return original_view(*args, **kwargs)
 
-        conn = sqlite3.connect(_database_path())
-        with conn:
+        with database_connection() as conn:
             cur = conn.cursor()
             cur.execute('SELECT type_id, description FROM all_types')
             all_types = cur.fetchall()

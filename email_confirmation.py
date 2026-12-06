@@ -2,9 +2,10 @@
 
 """Email confirmation for newly registered seller accounts."""
 
+from database import database_connection
+
 import hashlib
 import secrets
-import sqlite3
 import time
 from functools import wraps
 
@@ -16,10 +17,6 @@ from smtp_email import send_plain_text_email
 
 
 TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def _ensure_schema(conn):
@@ -70,8 +67,7 @@ def _create_token(seller_id, email):
     token = secrets.token_urlsafe(32)
     now = int(time.time())
 
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         conn.execute(
             """
@@ -117,9 +113,7 @@ def _send_new_confirmation(seller_id, email):
 def _confirm_token(token):
     token_hash = _token_hash(token)
     now = int(time.time())
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    try:
-        conn.execute("BEGIN IMMEDIATE")
+    with database_connection(timeout=30, immediate=True) as conn:
         _ensure_schema(conn)
         row = conn.execute(
             """
@@ -163,18 +157,11 @@ def _confirm_token(token):
             """,
             [now, seller_id],
         )
-        conn.commit()
         return True
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
 
 def _is_pending(seller_id):
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         row = conn.execute(
             """
@@ -194,8 +181,7 @@ def _wrap_register_seller(original_view):
             return original_view(*args, **kwargs)
 
         email = request.form.get("email", "").strip().lower()
-        conn = sqlite3.connect(_database_path())
-        with conn:
+        with database_connection() as conn:
             existing = conn.execute(
                 "SELECT seller_id FROM sellers WHERE email = ?",
                 [email],
@@ -204,8 +190,7 @@ def _wrap_register_seller(original_view):
         response = original_view(*args, **kwargs)
 
         if existing is None and email:
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 seller = conn.execute(
                     "SELECT seller_id FROM sellers WHERE email = ?",
                     [email],
@@ -236,8 +221,7 @@ def _wrap_create_event(original_view):
         response = original_view(*args, **kwargs)
 
         if request.method == "POST":
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 _ensure_schema(conn)
                 conn.execute("DELETE FROM email_confirmation_tokens")
                 conn.execute("DELETE FROM seller_email_confirmation")
@@ -248,8 +232,7 @@ def _wrap_create_event(original_view):
 
 
 def register_routes(app):
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         _ensure_schema(conn)
 
     if "confirm_email" not in app.view_functions:
@@ -264,8 +247,7 @@ def register_routes(app):
         @login_required
         def resend_email_confirmation():
             seller_id = int(current_user.get_id())
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 row = conn.execute(
                     "SELECT email FROM sellers WHERE seller_id = ?",
                     [seller_id],

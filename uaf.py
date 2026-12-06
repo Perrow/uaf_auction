@@ -1,8 +1,9 @@
 # coding=utf-8
 
+from database import database_connection, database_path
+
 import os
 import sys
-import sqlite3
 import time
 import datetime
 import subprocess
@@ -30,7 +31,6 @@ __author__ = 'Kristian Persson'
 
 app = Flask(__name__)
 app.config.from_pyfile('config.cfg')
-DATABASE = app.config['DATABASE']
 
 VERSION = "0.85"
 
@@ -69,9 +69,8 @@ def load_user(user_id):
     :param user_id: user id must match the database
     :return:
     """
-    conn = sqlite3.connect(DATABASE)
     print("Load_user id={}".format(user_id))
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT name, email, isAdmin  FROM sellers WHERE seller_id=?", (user_id,))
         result = cur.fetchone()
@@ -95,8 +94,7 @@ def auth(username, password):
     :param password: users password
     :return:
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         # cur.execute("SELECT id FROM users WHERE email=? and password=?", (username, password))
         cur.execute("SELECT seller_id, password FROM sellers WHERE email=? ", (username.lower(), ))
@@ -118,9 +116,8 @@ def get_email_notification_address():
     Fetch the notification email address from the database
     :return: str with the email address
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT email FROM notification_email")
         email = cur.fetchone()
@@ -184,9 +181,8 @@ def get_auction_info():
     Extract the auction info from the database
     :return: club_name, club_short_name, event_name, event_date, event_city, commision
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT hosting_association, hosting_association_abrv, event_name, date, city, commission FROM auction_info")
         auction_info = cur.fetchone()
@@ -213,8 +209,7 @@ def index():
     else:
         print("No current user")
 
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT hosting_association, event_name, date, description from auction_info")
         auction_info = cur.fetchone()
@@ -235,16 +230,14 @@ def edit_password(seller_id=None):
         password = request.form['password'].strip().encode('utf-8')
         salt = bcrypt.gensalt()
         encrypted_password = bcrypt.hashpw(password, salt)
-        con = sqlite3.connect(DATABASE)
-        with con:
+        with database_connection(app=app) as con:
             cur = con.cursor()
             sql = 'UPDATE sellers SET password = ? WHERE seller_id = ?'
             cur.execute(sql, [encrypted_password, seller_id])
             flash("Nytt lösenord för säljare: {} sparat.".format(seller_id))
         return redirect(url_for('list_seller_actions'))
     else:
-        con = sqlite3.connect(DATABASE)
-        with con:
+        with database_connection(app=app) as con:
             cur = con.cursor()
             cur.execute('SELECT sellers.name FROM sellers WHERE sellers.seller_id = ?', [seller_id])
             sellers = cur.fetchone()
@@ -276,8 +269,7 @@ def register_seller():
             accept_database = "yes"
         has_checked_in = "no"
 
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("SELECT email, seller_id FROM sellers WHERE email=?", (email,))
             result = cur.fetchone()
@@ -318,8 +310,7 @@ def admin_register_many_posts():
         seller_id = request.form['seller_select']
 
         new_items = zip(scinames, popnames, descriptions, types, min_prices, fixed_prices)
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             for scientific_name, plain_name, description, post_type, minimum_price, fixed_price in new_items:
                 cur.execute("INSERT INTO posts (seller_id, scientific_name, plain_name, description, type, minimum_price, fixed_price, time_stamp_registration, label_printed, is_checked_in, is_closed) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (seller_id, scientific_name, plain_name, description, post_type, minimum_price, fixed_price, time.strftime("%Y-%m-%d %H:%M:%S"), "no", "no", "no"))
@@ -327,9 +318,8 @@ def admin_register_many_posts():
             flash("Posterna registrerade.")
 
     # Fetch sale types from database, generate a select for the default sale type
-    conn = sqlite3.connect(DATABASE)
     select = '<select class="selectpicker form-control" id="master_type" name="master_type">'
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
         result = cur.fetchall()
@@ -366,9 +356,8 @@ def register_many_posts():
         # new_items = zip(scinames, popnames, quantity, descriptions, types, min_prices, fixed_prices)
 
         seller_id = current_user.get_id()
-        conn = sqlite3.connect(DATABASE)
         nr_posts = 0
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             for scientific_name, plain_name, description, post_type, minimum_price, fixed_price in new_items:
                 if scientific_name == "" and plain_name == "":
@@ -381,9 +370,8 @@ def register_many_posts():
             send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
 
     # Fetch sale types from database, generate a select for the default sale type
-    conn = sqlite3.connect(DATABASE)
     select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT type_id, description FROM used_types ORDER BY type_id")
         result = cur.fetchall()
@@ -399,8 +387,7 @@ def list_posts():
     """
     Page for listing all posts in the database
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         nr_posts = []
         cur.execute("select count(*) from posts")
@@ -429,8 +416,7 @@ def list_my_posts():
     """
     Page for listing current users posts in the database
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur_id = current_user.get_id()
         print(cur_id)
@@ -465,8 +451,7 @@ def list_seller_posts(seller_id=None):
     if seller_id == None:
         print("ingen säljar id")
         return
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
 
         print("seller id", seller_id)
@@ -505,8 +490,7 @@ def list_posts_checkin(seller_id=None):
     Page for listing and check in and out sellers posts in the database
     """
     if seller_id:
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             list_sql = 'SELECT obj_id, scientific_name, plain_name, description, is_checked_in FROM posts WHERE seller_id=?'
             cur.execute(list_sql, [seller_id])
@@ -522,8 +506,7 @@ def delete_post(post_id=None):
     Deletes a post from the database
     """
     if is_registration_open():
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             if post_id:
                 # Check that the current user owns the post
@@ -555,8 +538,6 @@ def edit_post(post_id=None):
         # return redirect(url_for('list_posts'))
         return redirect(request.referrer)
 
-    conn = sqlite3.connect(DATABASE)
-
     if request.method == 'POST':
         post_id = request.form['post_id']
         post_type = request.form['master_type']
@@ -565,7 +546,7 @@ def edit_post(post_id=None):
         min_price = request.form['min_price']
         fixed_price = request.form['fixed_price']
         description = request.form['description']
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             # Check that the current user owns the post
             cur_id = current_user.get_id()
@@ -589,7 +570,7 @@ def edit_post(post_id=None):
     else:
         if post_id:
 
-            with conn:
+            with database_connection(app=app) as conn:
                 cur = conn.cursor()
                 # Check that the current user owns the post
                 cur_id = current_user.get_id()
@@ -636,9 +617,8 @@ def list_seller_actions():
     """
     Page for listing all sellers in the database
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
                  LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
@@ -653,9 +633,8 @@ def list_seller_checkin():
     """
     Page for listing all sellers in the database
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         sql = """SELECT cast(sellers.seller_id as text), sellers.name, count(posts.obj_id) as num_posts, 
                     has_checked_in, sellers.is_closed FROM sellers
@@ -671,9 +650,8 @@ def list_seller_info():
     """
     Page for listing all sellers in the database
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
                  LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
@@ -689,8 +667,7 @@ def delete_seller(seller_id=None):
     """
     Deletes a seller from the database
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             delete_seller_sql = "DELETE FROM sellers WHERE seller_id=?"
@@ -707,8 +684,7 @@ def check_in_seller(seller_id=None):
     """
     Marks a seller as checked in at the event
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             checkin_seller_sql = 'UPDATE sellers SET has_checked_in = "yes" WHERE seller_id=?'
@@ -725,8 +701,7 @@ def check_out_seller(seller_id=None):
     """
     Marks a seller as not checked in at the event
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             checkin_seller_sql = 'UPDATE sellers SET has_checked_in = "no" WHERE seller_id=?'
@@ -744,8 +719,7 @@ def close_seller(seller_id=None):
     Marks a seller as closed at the event. ie left early for some reason,
     """
     print("Close seller")
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             checkin_posts_sql = 'UPDATE posts SET is_closed = "yes" WHERE seller_id=?'
@@ -761,8 +735,7 @@ def unclose_seller(seller_id=None):
     """
     Marks a seller as not closed at the event. FOr correcting closed sellers.
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             checkin_posts_sql = 'UPDATE posts SET is_closed = "no" WHERE seller_id=?'
@@ -779,8 +752,7 @@ def check_in_post(post_id=None):
     """
     Marks a seller as checked in at the event
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if post_id:
             checkin_posts_sql = 'UPDATE posts SET is_checked_in = "yes" WHERE obj_id=?'
@@ -795,8 +767,7 @@ def check_out_post(post_id=None):
     """
     Marks a seller as not checked in at the event
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if post_id:
             checkin_seller_sql = 'UPDATE posts SET is_checked_in = "no" WHERE obj_id=?'
@@ -811,8 +782,7 @@ def make_admin(seller_id=None):
     """
     Makes a seller admin
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             make_admin_sql = "UPDATE sellers SET isAdmin = 'yes'  WHERE seller_id=?"
@@ -827,8 +797,7 @@ def demote_admin(seller_id=None):
     """
     Makes a admin basic seller
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if seller_id:
             make_admin_sql = "UPDATE sellers SET isAdmin = 'no'  WHERE seller_id=?"
@@ -880,7 +849,6 @@ def auction():
     Shows the auction form and updates the database with the price it sold for and the sale type
     :return:
     """
-    conn = sqlite3.connect(DATABASE)
     if request.method == 'POST':
         post_id = request.form['post_id']
         price = request.form['price']
@@ -892,7 +860,7 @@ def auction():
         elif request.form['submit'] == 'Skicka':
             sold = True
 
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             if sold:
                 if post_id != "":
@@ -902,7 +870,6 @@ def auction():
                 if post_id != "":
                     cur.execute("UPDATE Posts SET sold_on=?, time_stamp_sold=? WHERE obj_id=?", ("unsold", time.strftime("%Y-%m-%d %H:%M:%S"), post_id))
 
-    # conn.close()
     sold_statistic = get_sold_statistic()
     return render_template('auktion.html', sold_statistic=sold_statistic)
 
@@ -920,15 +887,13 @@ def flea_market():
     sale_type = "fasta bordet"
     clerk_id = current_user.get_id()
 
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         for post_id, price in sold_items:
             if post_id != "":
                 cur.execute("UPDATE Posts SET sold_price=?, sold_on=?, time_stamp_sold=?, sold_by=? WHERE obj_id=?", (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), clerk_id, post_id))
                 flash("Post {} registrerad som såld för {} kronor.".format(post_id, price))
 
-    conn.close()
     sold_statistic = get_sold_statistic()
     return render_template('flea_market.html', sold_statistic=sold_statistic)
 
@@ -970,8 +935,7 @@ def create_event():
         encrypted_password = bcrypt.hashpw(admin_password.encode("utf-8"), salt)
         admin_data = [admin_name, admin_address, admin_email, admin_phone, admin_aquarium_club, "yes", encrypted_password, time.strftime("%Y-%m-%d %H:%M:%S"), admin_accept_cookies, admin_accept_database, "no", "no"]
 
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
 
             cur.execute("DROP TABLE IF EXISTS sellers")
@@ -1001,8 +965,7 @@ def create_event():
             flash("Ny databas skapad.")
         return render_template('index.html')
     else:
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute(""" SELECT type_id, description FROM all_types""")
             all_types = cur.fetchall()
@@ -1047,8 +1010,7 @@ def edit_event():
 
         selected_types = request.form.getlist('type')
 
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("SELECT registration_open FROM auction_info")
             registration_open = cur.fetchone()[0]
@@ -1068,8 +1030,7 @@ def edit_event():
             flash("Databasen uppdaterad.")
         return render_template('index.html')
     else:
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute('SELECT type_id, description FROM all_types')
             all_types = cur.fetchall()
@@ -1097,8 +1058,7 @@ def is_registration_open():
     Checks if registration is open
     :return: True if open, False if closed.
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT registration_open FROM auction_info")
         result = cur.fetchone()
@@ -1127,8 +1087,7 @@ def open_close_registration():
         if open_registration_button is not None:
             flash("Föranmälan är: {}".format("öppen"))
             open_close = "yes"
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("UPDATE auction_info SET registration_open = ?", [open_close])
             conn.commit()
@@ -1143,15 +1102,13 @@ def open_close_registration():
 def set_notification_address():
     if request.method == 'POST':
         email_address = request.form['email_address']
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("DELETE FROM notification_email")
             cur.execute("INSERT INTO notification_email (email) VALUES (?)", [email_address])
             return redirect(url_for('set_notification_address'))
     else:
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("SELECT email FROM notification_email")
             res = cur.fetchone()
@@ -1182,8 +1139,7 @@ def setup_labels():
         label_type = request.form['label']
         border = request.form['border']
         print("selected label_type", label_type, border)
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("DELETE FROM label_type")
             cur.execute("INSERT INTO label_type (label_type, border) VALUES (?, ? )", [label_type, border])
@@ -1192,8 +1148,7 @@ def setup_labels():
     else:
         label_type = ""
         border = "no"
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("SELECT label_type, border FROM label_type")
             data = cur.fetchone()
@@ -1219,8 +1174,7 @@ def setup_printer():
             ("label", label_printer),
             ("paper", paper_printer)
         )
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute("DELETE FROM printers")
             cur.executemany("INSERT INTO printers (purpose, cups_name) VALUES (?, ?)", printers)
@@ -1268,7 +1222,7 @@ def download_database():
 @admin_required
 def get_database():
     try:
-        filename = os.path.join(app.root_path, DATABASE)
+        filename = database_path(app)
         return send_file(filename, as_attachment=True)
     except Exception as e:
         return str(e)
@@ -1281,8 +1235,7 @@ def plot_registration():
         Plots a diagram showing the number of registations per day
         :return: webpage
         """
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
             cur.execute('SELECT substr(time_stamp_registration, 0, 11) AS date, count(*)  FROM posts GROUP BY date  ORDER BY date ASC')
             res = cur.fetchall()
@@ -1308,8 +1261,7 @@ def plot_sales():
         Plots diagrams showing the number of sales per minute
         :return: webpage
         """
-        conn = sqlite3.connect(DATABASE)
-        with conn:
+        with database_connection(app=app) as conn:
             cur = conn.cursor()
 
             cur.execute("""SELECT substr(posts.time_stamp_sold,0,17) as time, count(posts.obj_id) FROM posts
@@ -1354,8 +1306,7 @@ def json_get_type(type_nr):
     :param type_nr: id of seller type
     :return: a json object
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT sale_type, scientific_name_obligatory, display_scientific_name_input FROM used_types WHERE type_id=?", (type_nr,))
 
@@ -1377,8 +1328,7 @@ def get_json(post_id):
     :param post_id: id for post to retrun
     :return: json object
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
 
         cur.execute(""" 
@@ -1409,8 +1359,7 @@ def json_get_sell_types():
     Returns the type for a type_id as a jsonobject. Useful for javascript to know if a sell type is an auction or a fixed price
     :return: a json object
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("""SELECT type_id, description, sale_type, scientific_name_obligatory, display_scientific_name_input FROM used_types""")
 
@@ -1436,8 +1385,7 @@ def json_sold():
 
 
 def get_sold_statistic():
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("""SELECT "total_" || all_types.sale_type, count(posts.type) FROM posts
                       INNER JOIN all_types
@@ -1488,8 +1436,7 @@ def reset_printed_labels(selected_id=None):
     :param selected_id: selected seller id or None for all sellers
     :return: Nothing
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         if selected_id:
             reset_sql = 'UPDATE posts SET label_printed = "no" WHERE seller_id = ?'
@@ -1572,8 +1519,7 @@ def server_print(pdf, printer="paper"):
     f.write(pdf)
     f.close()
     # get printer
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         sql = 'SELECT cups_name FROM printers WHERE purpose=? '
         cur = conn.cursor()
         cur.execute(sql, [printer])
@@ -1621,14 +1567,12 @@ def get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
     :param mark_printed: If True then labels that are printed are marked as printed in the database
     :return: a pdf as a cStringIO object
     """
-    conn = sqlite3.connect(DATABASE)
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT event_name, date from auction_info")
         auction_info = cur.fetchone()
         auction_name = auction_info[0]
         auction_date = auction_info[1]
-        conn = sqlite3.connect(DATABASE)
         cur.execute("SELECT label_type, border FROM label_type")
         data = cur.fetchone()
         label_type = "without_margins_24"
@@ -1706,9 +1650,8 @@ def get_economic_report_pdf():
     Generates a pdf of the economic report
     :return: a pdf as a cStringIO object
     """
-    conn = sqlite3.connect(DATABASE)
     data = []
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT hosting_association, hosting_association_abrv, event_name, date, city, commission from auction_info")
         auction_info = cur.fetchone()
@@ -1875,9 +1818,8 @@ def get_clerk_receipt_pdf():
     Creates a pdf with all the auction objects for printing
     :return: a pdf
     """
-    conn = sqlite3.connect(DATABASE)
     clerk_id = current_user.get_id()
-    with conn:
+    with database_connection(app=app) as conn:
         club_name, club_short_name, event_name, event_date, event_city, commision = get_auction_info()
         cur = conn.cursor()
         sql = """SELECT sellers.name, SUM(sold_price) FROM posts
@@ -1923,9 +1865,8 @@ def get_auction_wall_list():
     Creates a pdf with all the auction objects for printing
     :return: a pdf
     """
-    conn = sqlite3.connect(DATABASE)
 
-    with conn:
+    with database_connection(app=app) as conn:
         club_name, club_short_name, event_name, event_date, event_city, commision = get_auction_info()
 
         cur = conn.cursor()
@@ -2008,9 +1949,8 @@ def get_compilation_pdf(selected_id=None, only_checked=False, include_receipt=Tr
     :param only_checked: Only select the sellers that have checked in at the event
     :return: a pdf as a cStringIO object
     """
-    conn = sqlite3.connect(DATABASE)
     data = []
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         club_name, club_short_name, event_name, event_date, event_city, commision = get_auction_info()
         comp_pdf = make_compilation_pdf.Compilation(club_name, event_name, event_date, event_city, commision)
@@ -2118,9 +2058,8 @@ def get_receipt_pdf(selected_id=None, checked=False):
     :param checked: Only for the sellers that have checked in at the event
     :return: a pdf as a cStringIO object
     """
-    conn = sqlite3.connect(DATABASE)
     data = []
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT hosting_association, hosting_association_abrv, city, event_name, year, date from auction_info")
         auction_info = cur.fetchone()

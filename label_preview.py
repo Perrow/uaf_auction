@@ -2,7 +2,8 @@
 
 """Generate high-fidelity PNG previews from the existing label PDF renderer."""
 
-import sqlite3
+
+from database import database_connection
 
 from flask import Response, abort, g
 from flask_login import current_user, login_required
@@ -89,8 +90,7 @@ def _overflow_label_generator(app):
     if generator is not None:
         return generator
 
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute("SELECT label_type, border FROM label_type")
         label_setup = cur.fetchone()
@@ -107,8 +107,7 @@ def _overflow_label_generator(app):
 
 
 def _load_preview_data(app, post_id):
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         cur = conn.cursor()
         cur.execute(
             """

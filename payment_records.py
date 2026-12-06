@@ -2,23 +2,20 @@
 
 """Payment records for flea-market sales."""
 
+from database import database_connection
+
 import datetime
 import hashlib
-import sqlite3
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
-from flask import current_app, flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 
 PAYMENT_TABLE = 'payments'
 PAYMENT_ID_COLUMN = 'payment_id'
 SESSION_KEY = 'pending_flea_market_payment'
-
-
-def _database_path():
-    return current_app.config['DATABASE']
 
 
 def _table_columns(cur, table_name):
@@ -114,9 +111,7 @@ def create_pending_payment(amount):
 
     now = datetime.datetime.now()
     year = now.strftime('%Y')
-    conn = sqlite3.connect(_database_path(), timeout=30, isolation_level=None)
-    try:
-        conn.execute('BEGIN IMMEDIATE')
+    with database_connection(timeout=30, immediate=True) as conn:
         ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
@@ -142,13 +137,7 @@ def create_pending_payment(amount):
             [reference, format(amount, 'f'), _timestamp(now)],
         )
         payment_id = cur.lastrowid
-        conn.commit()
         return payment_id, reference
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
 
 def _parse_sale_items():
@@ -179,9 +168,7 @@ def _confirm_flea_market_payment(payment_id, expected_signature):
     sold_at = _timestamp()
     sold_by = current_user.get_id()
 
-    conn = sqlite3.connect(_database_path(), timeout=30, isolation_level=None)
-    try:
-        conn.execute('BEGIN IMMEDIATE')
+    with database_connection(timeout=30, immediate=True) as conn:
         ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
@@ -228,13 +215,7 @@ def _confirm_flea_market_payment(payment_id, expected_signature):
             'UPDATE payments SET confirmed_at = ? WHERE payment_id = ?',
             [sold_at, payment_id],
         )
-        conn.commit()
         return payment[0], len(items)
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
 
 @login_required
@@ -243,8 +224,7 @@ def payment_report():
         flash('Du måste vara administratör för att komma åt sidan.')
         return redirect(url_for('index'))
 
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    with conn:
+    with database_connection(timeout=30) as conn:
         ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
@@ -302,8 +282,7 @@ def _wrap_create_event(original_view):
         response = original_view(*args, **kwargs)
 
         if request.method == 'POST' and current_user.is_authenticated and current_user.is_admin:
-            conn = sqlite3.connect(_database_path(), timeout=30)
-            with conn:
+            with database_connection(timeout=30) as conn:
                 ensure_schema(conn)
                 conn.execute('DELETE FROM payments')
             session.pop(SESSION_KEY, None)
@@ -316,8 +295,7 @@ def _wrap_create_event(original_view):
 def register_routes(app):
     """Migrate the database and attach payment handling to existing routes."""
     with app.app_context():
-        conn = sqlite3.connect(app.config['DATABASE'], timeout=30)
-        with conn:
+        with database_connection(app=app, timeout=30) as conn:
             ensure_schema(conn)
 
     if 'payment_report' not in app.view_functions:

@@ -2,9 +2,10 @@
 
 """PDF endpoint for the flea-market payment report."""
 
-import sqlite3
 
-from flask import Response, current_app, redirect, url_for, flash
+from database import database_connection
+
+from flask import Response, redirect, url_for, flash
 from flask_login import current_user, login_required
 
 from make_payment_report_pdf import PaymentReport
@@ -17,8 +18,7 @@ def payment_report_view():
         flash('Du måste vara administratör för att komma åt sidan.')
         return redirect(url_for('index'))
 
-    conn = sqlite3.connect(current_app.config['DATABASE'], timeout=30)
-    with conn:
+    with database_connection(timeout=30) as conn:
         ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
