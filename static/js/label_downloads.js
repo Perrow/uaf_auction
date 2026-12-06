@@ -26,6 +26,8 @@ document.querySelectorAll('[data-label-download-scope]').forEach(scope => {
                 return;
             }
             busy = true;
+            token = null;
+            actions.classList.add('d-none');
             link.setAttribute('aria-busy', 'true');
             try {
                 const response = await fetch(link.href, {
