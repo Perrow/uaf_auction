@@ -165,22 +165,12 @@ def edit_event():
 
 
 
-def is_registration_open():
-    """
-    Checks if registration is open
-    :return: True if open, False if closed.
-    """
-    with database_connection() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT registration_open FROM auction_info")
-        result = cur.fetchone()
-        print("registration_open: ".format(result[0]))
-        if result[0] == "yes":
-            registration_open = True
-        else:
-            registration_open = False
-    return registration_open
-
+def is_registration_open(conn=None):
+    if conn is None:
+        with database_connection() as connection:
+            return is_registration_open(connection)
+    row = conn.execute("SELECT registration_open FROM auction_info").fetchone()
+    return row is not None and row[0] == "yes"
 
 
 def open_close_registration():
