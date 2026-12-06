@@ -220,3 +220,7 @@ thead .sorting_desc {
     object-fit: fill;
     pointer-events: none;
 }
+
+#seller_table [data-seller-row] {
+    cursor: pointer;
+}

@@ -56,17 +56,7 @@ def list_seller_checkin():
 
 
 def list_seller_info():
-    """
-    Page for listing all sellers in the database
-    """
-
-    with database_connection() as conn:
-        cur = conn.cursor()
-        sql = """SELECT sellers.name, sellers.address, sellers.email, sellers.phone, sellers.aquarium_club, count(posts.obj_id) as num_posts, cast(sellers.seller_id as text), isAdmin, sellers.seller_id FROM sellers
-                 LEFT JOIN posts ON sellers.seller_id=posts.seller_id GROUP BY sellers.seller_id;"""
-        cur.execute(sql)
-        result = cur.fetchall()
-    return render_template('list_seller_info.html', data=result)
+    return redirect(url_for("list_seller_actions"))
 
 
 def delete_seller(seller_id=None):

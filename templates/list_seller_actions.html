@@ -1,71 +1,110 @@
 {% extends "base.html" %}
-{% block title %} Säljare {% endblock %}
+{% block title %}Hantera säljare{% endblock %}
 {% block body %}
-<div class="container-fluid py-4 px-3 px-lg-4">
-    <h1 class="mb-4">Säljare</h1>
+<div class="container py-4">
+    <h1 class="mb-4">Hantera säljare</h1>
     <div class="table-responsive">
-        <table class="table table-hover align-middle text-nowrap" id="sorted_table" data-sortable>
+        <table class="table table-hover align-middle" data-sortable id="seller_table">
             <thead class="table-light">
-            <tr>
-                <th>Id</th>
-                <th>Namn</th>
-                <th>Nr poster</th>
-                <th data-sort="none">Alla etiketter</th>
-                <th data-sort="none">Outskrivna etiketter</th>
-                <th data-sort="none">Etiketter print</th>
-                <th data-sort="none">Outskrivna print</th>
-                <th data-sort="none">Reset etiketter</th>
-                <th data-sort="none">Kvitto PDF</th>
-                <th data-sort="none">Kvitto print</th>
-                <th data-sort="none">Resultat PDF</th>
-                <th data-sort="none">Resultat print</th>
-                <th data-sort="none">Lösenord</th>
-                <th data-sort="none">Ta bort</th>
-                <th data-sort="none">Behörighet</th>
-            </tr>
+                <tr>
+                    <th scope="col">Nr</th>
+                    <th scope="col">Namn</th>
+                    <th scope="col">Poster</th>
+                    <th scope="col">Behörighet</th>
+                </tr>
             </thead>
             <tbody>
             {% for row in data %}
-                <tr>
+                <tr data-seller-row>
                     <td>{{ row[8] }}</td>
-                    <td>{{ row[0] }}</td>
+                    <th scope="row">
+                        <button class="btn btn-link p-0 text-start" type="button" data-bs-toggle="modal"
+                                data-bs-target="#seller-{{ row[8] }}" aria-haspopup="dialog">
+                            {{ row[0] }}
+                        </button>
+                    </th>
                     <td>{{ row[5] }}</td>
-                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('labels_view') }}/{{ row[6] }}"><i class="fa fa-file-pdf-o" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('unprinted_labels') }}/{{ row[6] }}"><i class="fa fa-file-pdf-o" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('labels_server_print') }}/{{ row[6] }}"><i class="fa fa-print" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('unprinted_labels_server_print') }}/{{ row[6] }}"><i class="fa fa-print" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reset_printed_labels') }}/{{ row[6] }}"><i class="fa fa-refresh" aria-hidden="true"></i> Reset</a></td>
-                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('receipt_view') }}/{{ row[6] }}"><i class="fa fa-file-pdf-o" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('receipt_server_print') }}/{{ row[6] }}"><i class="fa fa-print" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('compilation_view') }}/{{ row[6] }}"><i class="fa fa-file-pdf-o" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('compilation_server_print') }}/{{ row[6] }}"><i class="fa fa-print" aria-hidden="true"></i></a></td>
-                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('edit_password') }}/{{ row[6] }}"><i class="fa fa-lock" aria-hidden="true"></i></a></td>
-                    <td>
-                        {% if current_user.get_id() != row[6] %}
-                            <a class="btn btn-sm btn-danger" href="{{ url_for('delete_seller') }}/{{ row[6] }}"><i class="fa fa-trash" aria-hidden="true"></i> Ta bort</a>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if row[7] == "yes" %}
-                            {% if current_user.get_id() != row[6] %}
-                                <a class="btn btn-sm btn-warning" href="{{ url_for('demote_admin') }}/{{ row[6] }}"><i class="fa fa-arrow-down" aria-hidden="true"></i> Gör vanlig</a>
-                            {% endif %}
-                        {% else %}
-                            <a class="btn btn-sm btn-success" href="{{ url_for('make_admin') }}/{{ row[6] }}"><i class="fa fa-arrow-up" aria-hidden="true"></i> Gör admin</a>
-                            <form method="post" class="d-inline" action="{{ url_for('set_cashier_role', seller_id=row[6]) }}">
-                                <button type="submit" class="btn btn-sm btn-outline-primary" name="cashier" value="{{ 0 if row[9] else 1 }}">
-                                    {{ 'Ta bort Kassa' if row[9] else 'Gör Kassa' }}
-                                </button>
-                            </form>
-                        {% endif %}
-                    </td>
+                    <td>{{ 'Administratör' if row[7] == 'yes' else 'Kassa' if row[9] else 'Säljare' }}</td>
                 </tr>
+            {% else %}
+                <tr><td colspan="4">Inga säljare har registrerats.</td></tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
+
+    {% for row in data %}
+        <div class="modal fade" id="seller-{{ row[8] }}" tabindex="-1"
+             aria-labelledby="seller-title-{{ row[8] }}" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="seller-title-{{ row[8] }}">{{ row[0] }}</h2>
+                        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Stäng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <h3 class="h6">Säljaruppgifter</h3>
+                        <dl class="row text-break mb-4">
+                            <dt class="col-sm-4">Säljarnummer</dt><dd class="col-sm-8">{{ row[8] }}</dd>
+                            <dt class="col-sm-4">Adress</dt><dd class="col-sm-8">{{ row[1] or '–' }}</dd>
+                            <dt class="col-sm-4">E-post</dt><dd class="col-sm-8">{{ row[2] or '–' }}</dd>
+                            <dt class="col-sm-4">Telefon</dt><dd class="col-sm-8">{{ row[3] or '–' }}</dd>
+                            <dt class="col-sm-4">Förening</dt><dd class="col-sm-8">{{ row[4] or '–' }}</dd>
+                            <dt class="col-sm-4">Antal poster</dt><dd class="col-sm-8">{{ row[5] }}</dd>
+                        </dl>
+
+                        <h3 class="h6">Poster och etiketter</h3>
+                        <ul>
+                            <li><a href="{{ url_for('list_seller_posts', seller_id=row[6]) }}">Visa säljarens poster</a></li>
+                            <li><a href="{{ url_for('labels_view', selected_id=row[6]) }}">Hämta alla etiketter som PDF</a></li>
+                            <li><a href="{{ url_for('unprinted_labels', selected_id=row[6]) }}">Hämta outskrivna etiketter som PDF</a></li>
+                            <li><a href="{{ url_for('labels_server_print', selected_id=row[6]) }}">Skriv ut alla etiketter</a></li>
+                            <li><a href="{{ url_for('unprinted_labels_server_print', selected_id=row[6]) }}">Skriv ut outskrivna etiketter</a></li>
+                            <li><a href="{{ url_for('reset_printed_labels', selected_id=row[6]) }}">Markera etiketterna som outskrivna</a></li>
+                        </ul>
+
+                        <h3 class="h6">Kvitto och resultat</h3>
+                        <ul>
+                            <li><a href="{{ url_for('receipt_view', selected_id=row[6]) }}">Hämta inlämningskvitto som PDF</a></li>
+                            <li><a href="{{ url_for('receipt_server_print', selected_id=row[6]) }}">Skriv ut inlämningskvitto</a></li>
+                            <li><a href="{{ url_for('compilation_view', selected_id=row[6]) }}">Hämta resultat som PDF</a></li>
+                            <li><a href="{{ url_for('compilation_server_print', selected_id=row[6]) }}">Skriv ut resultat</a></li>
+                        </ul>
+
+                        <h3 class="h6">Administrativa åtgärder</h3>
+                        <ul>
+                            <li><a href="{{ url_for('edit_password', seller_id=row[6]) }}">Ändra lösenord</a></li>
+                            {% if row[7] == 'yes' %}
+                                {% if current_user.get_id() != row[6] %}
+                                    <li><a href="{{ url_for('demote_admin', seller_id=row[6]) }}">Återkalla administratörsbehörighet</a></li>
+                                {% endif %}
+                            {% else %}
+                                <li><a href="{{ url_for('make_admin', seller_id=row[6]) }}">Gör till administratör</a></li>
+                                <li>
+                                    <form method="post" action="{{ url_for('set_cashier_role', seller_id=row[6]) }}">
+                                        <button class="btn btn-link p-0 text-start" type="submit"
+                                                name="cashier" value="{{ 0 if row[9] else 1 }}">
+                                            {{ 'Ta bort Kassa' if row[9] else 'Gör Kassa' }}
+                                        </button>
+                                    </form>
+                                </li>
+                            {% endif %}
+                            {% if current_user.get_id() != row[6] %}
+                                <li><a class="link-danger" href="{{ url_for('delete_seller', seller_id=row[6]) }}"
+                                       data-confirm="Vill du verkligen ta bort säljaren och säljarens poster?">Ta bort säljaren</a></li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Stäng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
 </div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/sort_tables.js') }}"></script>
+<script src="{{ url_for('static', filename='js/seller_dialog.js') }}"></script>
 {% endblock %}

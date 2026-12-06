@@ -51,7 +51,7 @@ def test_seller_lists_and_closing(client, login, database):
     _, query = database
     assert login("admin").status_code == 302
     for endpoint in SELLER_LISTS:
-        response = client.get(f"/{endpoint}")
+        response = client.get(f"/{endpoint}", follow_redirects=True)
         assert response.status_code == 200
         assert "Testsäljare" in response.get_data(as_text=True)
 
