@@ -174,7 +174,7 @@ def get_label_document(selected_id=None, only_printed=False, mark_printed=False)
                 printed_labels,
             )
 
-    return labels.make_pdf(data), printed_labels
+    return labels.make_pdf(data, seller_dividers=True), printed_labels
 
 
 def register_routes(app):
