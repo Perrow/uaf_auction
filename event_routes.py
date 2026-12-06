@@ -62,12 +62,12 @@ def create_event():
             cur = conn.cursor()
             event_tables = (
                 "extra_labels", "password_reset_tokens", "email_confirmation_tokens",
-                "seller_email_confirmation", "posts", "payments", "sellers",
+                "seller_email_confirmation", "posts", "payments", "sellers", "label_downloads",
                 "used_types", "auction_info",
             )
             for table in event_tables:
                 cur.execute(f"DELETE FROM {table}")
-            cur.execute("DELETE FROM sqlite_sequence WHERE name IN ('sellers', 'posts')")
+            cur.execute("DELETE FROM sqlite_sequence WHERE name = 'sellers'")
             cur.execute(
                 """INSERT INTO display_state (id, post_id, updated_at)
                    VALUES (1, NULL, ?)

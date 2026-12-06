@@ -1,6 +1,7 @@
 """Versioned SQLite migrations for the application database."""
 
 from database import database_connection
+from post_numbers import create_post_number_sequences
 
 
 _CORE_SCHEMA = (
@@ -360,9 +361,22 @@ def _add_registration_deadline(conn):
     if "registration_deadline_utc" not in _table_columns(conn.cursor(), "auction_info"):
         conn.execute("ALTER TABLE auction_info ADD COLUMN registration_deadline_utc TEXT")
 
+def _add_separate_post_numbers(conn):
+    create_post_number_sequences(conn)
+    conn.execute(
+        """
+        CREATE TABLE label_downloads (
+            token TEXT PRIMARY KEY,
+            seller_id TEXT NOT NULL,
+            post_ids TEXT NOT NULL,
+            expires_at INTEGER NOT NULL
+        )
+        """
+    )
 
 _MIGRATIONS = (
-    _create_core_tables, _upgrade_extensions, _add_cashier_role, _add_registration_deadline,
+    _create_core_tables, _upgrade_extensions, _add_cashier_role,
+    _add_registration_deadline, _add_separate_post_numbers,
 )
 
 

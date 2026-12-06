@@ -1,11 +1,8 @@
 # coding=utf-8
 
-from database import database_connection
-
 import math
 import os
 
-from flask import after_this_request, has_request_context, request
 from reportlab.graphics import shapes
 from reportlab.graphics.barcode import code128
 from reportlab.pdfgen.canvas import Canvas
@@ -103,47 +100,6 @@ class ZLabels(object):
             self.text_width = mm * 48
 
         print(self.label_columns, self.label_rows, self.paper_height / mm)
-
-    @staticmethod
-    def _post_ids(data):
-        post_ids = []
-        for seller in data:
-            for post in seller[4]:
-                try:
-                    post_ids.append(int(post[0]))
-                except (TypeError, ValueError):
-                    pass
-        return post_ids
-
-    @staticmethod
-    def _handle_label_download_request(data):
-        """Expose the highest label id and handle explicit mark-as-printed requests."""
-        if not has_request_context():
-            return False
-
-        post_ids = ZLabels._post_ids(data)
-        if post_ids:
-            max_post_id = max(post_ids)
-
-            @after_this_request
-            def add_label_metadata(response):
-                response.headers['X-Label-Max-Id'] = str(max_post_id)
-                return response
-
-        mark_printed_through = request.args.get('mark_printed_through')
-        if mark_printed_through is None:
-            return False
-
-        try:
-            max_post_id = int(mark_printed_through)
-        except (TypeError, ValueError):
-            return True
-
-        with database_connection() as conn:
-            cur = conn.cursor()
-            cur.execute("UPDATE posts SET label_printed='yes' WHERE obj_id <= ?", [max_post_id])
-
-        return True
 
     def make_multiline(self, text, max_length, font, font_size):
         """
@@ -283,9 +239,6 @@ class ZLabels(object):
         # [seller_id, seller_name, seller_phone, seller_society, [
         #   [post_id, pop_name, sci_name, post_fixed_price, post_min_price, post_type, quantity, comment
 
-        if self._handle_label_download_request(data):
-            return b''
-
         # import cStringIO
         # output = cStringIO.StringIO()
         from io import BytesIO
@@ -387,8 +340,12 @@ class ZLabels(object):
                 # Post id
                 post_id_text = str(post_id)
                 post_id_font_size = 17 if len(post_id_text) >= 4 else 20
-                canvas.setFont(self.font, post_id_font_size)
                 str_width = shapes.stringWidth(post_id_text, self.font, post_id_font_size)
+                available_width = self.left_margin - 1 * mm
+                if str_width > available_width:
+                    post_id_font_size *= available_width / str_width
+                    str_width = available_width
+                canvas.setFont(self.font, post_id_font_size)
                 center = (self.left_margin - str_width) / 2
                 canvas.drawString(label_x_left + center + left_content_offset, label_y_top - self.row_height * 5, post_id_text)          # Post id
 
