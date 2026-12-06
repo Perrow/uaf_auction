@@ -9,12 +9,13 @@ from flask_login import UserMixin
 import sqlite3
 
 class User(UserMixin):
-    def __init__(self, name, id, email, is_admin=False, active=True):
+    def __init__(self, name, id, email, is_admin=False, active=True, is_cashier=False):
         self.name = name
         self.id = id
         self.email = email
         self.active = active
         self.is_admin = is_admin
+        self.is_cashier = is_cashier
 
     def is_active(self):
         # Here you should write whatever the code is

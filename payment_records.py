@@ -3,6 +3,7 @@
 """Payment records for flea-market sales."""
 
 from database import database_connection
+from sales_permissions import sales_required
 
 import datetime
 import hashlib
@@ -205,12 +206,8 @@ def payment_report():
 
 def _wrap_flea_market(original_view):
     @wraps(original_view)
-    @login_required
+    @sales_required
     def wrapped(*args, **kwargs):
-        if not current_user.is_admin:
-            flash('Du måste vara administratör för att komma åt sidan.')
-            return redirect(url_for('index'))
-
         if request.method != 'POST':
             return original_view(*args, **kwargs)
 

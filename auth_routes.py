@@ -13,10 +13,27 @@ from database import database_connection
 from event_routes import is_registration_open
 
 
+_CASHIER_ENDPOINTS = {
+    "auction", "flea_market", "get_json", "display_state_api", "swish_qr_image",
+    "static", "login", "logout",
+}
+
+
+def restrict_cashier_routes():
+    if request.endpoint is None or request.endpoint in _CASHIER_ENDPOINTS:
+        return None
+    if current_user.is_authenticated and current_user.is_cashier:
+        if request.endpoint == "index":
+            return redirect(url_for("flea_market"))
+        abort(403)
+    return None
+
+
 def register_routes(app):
     login_manager = LoginManager(app)
     login_manager.login_view = "login"
     login_manager.user_loader(load_user)
+    app.before_request(restrict_cashier_routes)
 
     routes = (
         (('/edit_password/<seller_id>', '/edit_password'), edit_password, admin_required, ('GET', 'POST')),
@@ -59,7 +76,7 @@ def load_user(user_id):
     print("Load_user id={}".format(user_id))
     with database_connection() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT name, email, isAdmin  FROM sellers WHERE seller_id=?", (user_id,))
+        cur.execute("SELECT name, email, isAdmin, is_cashier FROM sellers WHERE seller_id=?", (user_id,))
         result = cur.fetchone()
         if result:
             name = result[0]
@@ -70,7 +87,7 @@ def load_user(user_id):
             else:
                 is_admin = False
 
-            return user_model.User(name, user_id, email, is_admin)
+            return user_model.User(name, user_id, email, is_admin, is_cashier=bool(result[3]) and not is_admin)
     return None
 
 
@@ -181,7 +198,7 @@ def login():
         if authed_user:
             login_user(authed_user)
             flash('Inloggad.')
-            return redirect(url_for('index'))
+            return redirect(url_for('flea_market' if authed_user.is_cashier else 'index'))
         else:
             return abort(401)
     else:

@@ -1,7 +1,7 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-3 app-navbar">
     <div class="container">
         {% set navbar_logo = config.get('NAVBAR_LOGO', 'img/logo_64.jpg') %}
-        <a class="navbar-brand app-navbar-brand" href="{{ url_for('index') }}" aria-label="Start">
+        <a class="navbar-brand app-navbar-brand" href="{{ url_for('flea_market' if current_user.is_cashier else 'index') }}" aria-label="Start">
             {% if navbar_logo %}
                 <img class="app-navbar-logo"
                      src="{{ url_for('static', filename=navbar_logo) }}"
@@ -19,6 +19,10 @@
 
         <div class="collapse navbar-collapse" id="mainNavbar">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                {% if current_user.is_cashier %}
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('auction') }}">Auktion</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('flea_market') }}">Loppis</a></li>
+                {% else %}
                 {% if not current_user.is_authenticated %}
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('login') }}"><i class="fa fa-sign-in" aria-hidden="true"></i> Login</a>
@@ -93,6 +97,7 @@
                 {% endif %}
 
                 <li class="nav-item"><a class="nav-link" href="{{ url_for('about') }}"><i class="fa fa-info" aria-hidden="true"></i> Om</a></li>
+                {% endif %}
             </ul>
 
             <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2">

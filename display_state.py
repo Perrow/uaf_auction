@@ -6,9 +6,10 @@ from database import database_connection
 
 import time
 
-from flask import jsonify, request
+from flask import abort, jsonify, request
+from flask_login import current_user
 
-import uaf
+from sales_permissions import sales_required
 
 
 def _set_current_post(post_id):
@@ -39,9 +40,11 @@ def _get_current_post():
 def register_routes(app):
     if "display_state_api" not in app.view_functions:
         @app.route("/json_display_state", methods=["GET", "POST"])
-        @uaf.admin_required
+        @sales_required
         def display_state_api():
             if request.method == "POST":
+                if not current_user.is_admin:
+                    abort(403)
                 payload = request.get_json(silent=True) or {}
                 post_id = payload.get("post_id")
 
