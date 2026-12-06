@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Markera som osåld{% endblock %}
+{% block body %}
+<div class="container py-4">
+    <h1 class="h2">Markera som osåld</h1>
+    <p class="lead">Post {{ sale.post_id }}{% if sale.name %} · {{ sale.name }}{% endif %}</p>
+    {% if reason %}
+        <p class="alert alert-warning">{{ reason }}</p>
+        <a class="btn btn-outline-secondary" href="{{ url_for('list_posts') }}">Tillbaka till Alla poster</a>
+    {% else %}
+        {% if sale.sold_price is not none %}
+            <p>Registrerat försäljningspris är {{ sale.sold_price }} kr.</p>
+        {% endif %}
+        <p>Försäljningen tas bort från den aktuella avräkningen och sparas i ändringsloggen. Eventuell återbetalning hanteras separat.</p>
+        <form method="post" class="d-flex flex-wrap gap-2">
+            <input type="hidden" name="confirmation" value="{{ confirmation }}">
+            <button type="submit" class="btn btn-warning">Bekräfta att posten är osåld</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('list_posts') }}">Avbryt</a>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}
