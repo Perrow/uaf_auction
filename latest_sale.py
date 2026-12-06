@@ -2,15 +2,12 @@
 
 """Expose the latest completed auction sale for the display screen."""
 
-import sqlite3
 
-from flask import current_app, jsonify
+from database import database_connection
+
+from flask import jsonify
 
 import uaf
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def register_routes(app):
@@ -20,8 +17,7 @@ def register_routes(app):
     @app.route("/json_latest_auction_sale")
     @uaf.admin_required
     def latest_auction_sale():
-        conn = sqlite3.connect(_database_path())
-        with conn:
+        with database_connection() as conn:
             row = conn.execute(
                 """
                 SELECT

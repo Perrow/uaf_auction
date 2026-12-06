@@ -1,10 +1,11 @@
 # coding=utf-8
 
+from database import database_connection
+
 import math
 import os
-import sqlite3
 
-from flask import after_this_request, current_app, has_request_context, request
+from flask import after_this_request, has_request_context, request
 from reportlab.graphics import shapes
 from reportlab.graphics.barcode import code128
 from reportlab.pdfgen.canvas import Canvas
@@ -138,11 +139,9 @@ class ZLabels(object):
         except (TypeError, ValueError):
             return True
 
-        conn = sqlite3.connect(current_app.config['DATABASE'])
-        with conn:
+        with database_connection() as conn:
             cur = conn.cursor()
             cur.execute("UPDATE posts SET label_printed='yes' WHERE obj_id <= ?", [max_post_id])
-            conn.commit()
 
         return True
 

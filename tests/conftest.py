@@ -57,7 +57,7 @@ def database(tmp_path):
 @pytest.fixture(params=["run_dev.py", "uaf.wsgi", "uaf.py"])
 def app(database, monkeypatch, request):
     # Exercise the shipped startup script each time. The config read is replaced
-    # before uaf binds its global DATABASE or any extensions open a connection.
+    # before the application or any extensions open a connection.
     import sys
 
     from flask import Flask

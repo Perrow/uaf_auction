@@ -2,17 +2,14 @@
 
 """Shared state for the post currently shown on the auction display."""
 
-import sqlite3
+from database import database_connection
+
 import time
 from functools import wraps
 
-from flask import current_app, jsonify, request
+from flask import jsonify, request
 
 import uaf
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def _ensure_schema(conn):
@@ -28,8 +25,7 @@ def _ensure_schema(conn):
 
 
 def _set_current_post(post_id):
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         conn.execute(
             """
@@ -44,8 +40,7 @@ def _set_current_post(post_id):
 
 
 def _get_current_post():
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         row = conn.execute(
             "SELECT post_id, updated_at FROM display_state WHERE id = 1"
@@ -70,8 +65,7 @@ def _wrap_create_event(original_view):
 
 
 def register_routes(app):
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         _ensure_schema(conn)
 
     if "display_state_api" not in app.view_functions:
@@ -92,8 +86,7 @@ def register_routes(app):
                     _set_current_post(None)
                     return jsonify({"post_id": None}), 400
 
-                conn = sqlite3.connect(_database_path())
-                with conn:
+                with database_connection() as conn:
                     exists = conn.execute(
                         "SELECT 1 FROM posts WHERE obj_id = ?",
                         [post_id],

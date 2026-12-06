@@ -2,9 +2,10 @@
 
 """Password reset by time-limited, single-use email token."""
 
+from database import database_connection
+
 import hashlib
 import secrets
-import sqlite3
 import time
 from functools import wraps
 
@@ -15,10 +16,6 @@ from smtp_email import send_plain_text_email
 
 
 TOKEN_LIFETIME_SECONDS = 60 * 60
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def _ensure_schema(conn):
@@ -61,8 +58,7 @@ def _create_reset_token(seller_id):
     token = secrets.token_urlsafe(32)
     now = int(time.time())
 
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         conn.execute(
             """
@@ -90,8 +86,7 @@ def _create_reset_token(seller_id):
 
 def _get_valid_token(token):
     now = int(time.time())
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         return conn.execute(
             """
@@ -113,9 +108,7 @@ def _reset_password(token, password):
         bcrypt.gensalt(),
     )
 
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    try:
-        conn.execute("BEGIN IMMEDIATE")
+    with database_connection(timeout=30, immediate=True) as conn:
         _ensure_schema(conn)
         row = conn.execute(
             """
@@ -150,13 +143,7 @@ def _reset_password(token, password):
             """,
             [now, seller_id],
         )
-        conn.commit()
         return True
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
 
 def _wrap_create_event(original_view):
@@ -165,8 +152,7 @@ def _wrap_create_event(original_view):
         response = original_view(*args, **kwargs)
 
         if request.method == "POST":
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 _ensure_schema(conn)
                 conn.execute("DELETE FROM password_reset_tokens")
 
@@ -177,8 +163,7 @@ def _wrap_create_event(original_view):
 
 def register_routes(app):
     """Register password-reset routes and token storage."""
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         _ensure_schema(conn)
 
     if "forgot_password" not in app.view_functions:
@@ -187,8 +172,7 @@ def register_routes(app):
             if request.method == "POST":
                 email = request.form.get("email", "").strip().lower()
 
-                conn = sqlite3.connect(_database_path())
-                with conn:
+                with database_connection() as conn:
                     row = conn.execute(
                         "SELECT seller_id, email FROM sellers WHERE lower(email) = ?",
                         [email],

@@ -2,8 +2,9 @@
 
 """Send each seller's result report as a PDF attachment."""
 
+from database import database_connection
+
 import smtplib
-import sqlite3
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -11,10 +12,6 @@ from email.mime.text import MIMEText
 from flask import current_app, render_template
 
 import uaf
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def _send_pdf(recipient, subject, body, pdf_bytes):
@@ -67,8 +64,7 @@ def _send_pdf(recipient, subject, body, pdf_bytes):
 
 
 def _eligible_sellers():
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         return conn.execute(
             """
             SELECT sellers.seller_id, sellers.name, sellers.email
@@ -85,8 +81,7 @@ def _eligible_sellers():
 
 
 def _event_name():
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         row = conn.execute("SELECT event_name FROM auction_info").fetchone()
     return row[0] if row else "eventet"
 

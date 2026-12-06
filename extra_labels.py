@@ -2,18 +2,15 @@
 
 """Support optional extra labels containing description text that does not fit."""
 
-import sqlite3
+from database import database_connection
+
 from functools import wraps
 
-from flask import current_app, g, redirect, request, url_for
+from flask import g, redirect, request, url_for
 from flask_login import current_user
 
 import uaf
 import zlabels
-
-
-def _database_path():
-    return current_app.config["DATABASE"]
 
 
 def _ensure_schema(conn):
@@ -64,8 +61,7 @@ def _label_generator():
     if generator is not None:
         return generator
 
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         row = conn.execute("SELECT label_type, border FROM label_type").fetchone()
 
@@ -89,19 +85,15 @@ def _overflow_text(scientific_name, plain_name, description):
 
 
 def _current_extra_label_fee(conn=None):
-    owns_connection = conn is None
-    if owns_connection:
-        conn = sqlite3.connect(_database_path())
+    if conn is None:
+        with database_connection() as connection:
+            return _current_extra_label_fee(connection)
 
-    try:
-        _ensure_schema(conn)
-        row = conn.execute(
-            "SELECT COALESCE(extra_label_fee, 0) FROM auction_info LIMIT 1"
-        ).fetchone()
-        return float(row[0]) if row else 0.0
-    finally:
-        if owns_connection:
-            conn.close()
+    _ensure_schema(conn)
+    row = conn.execute(
+        "SELECT COALESCE(extra_label_fee, 0) FROM auction_info LIMIT 1"
+    ).fetchone()
+    return float(row[0]) if row else 0.0
 
 
 def _save_extra_label(conn, post_id, text, fee=None):
@@ -124,8 +116,7 @@ def _post_ids_with_extra_labels():
     if cached is not None:
         return cached
 
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         cached = {row[0] for row in conn.execute("SELECT post_id FROM extra_labels")}
 
@@ -144,8 +135,7 @@ def _extra_label_fits(post_id):
     if post_id in cache:
         return cache[post_id]
 
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         row = conn.execute(
             "SELECT text FROM extra_labels WHERE post_id = ?",
@@ -164,8 +154,7 @@ def _wrap_registration_view(original_view, is_admin):
             return original_view(*args, **kwargs)
 
         seller_id = request.form.get("seller_select") if is_admin else current_user.get_id()
-        conn = sqlite3.connect(_database_path())
-        with conn:
+        with database_connection() as conn:
             _ensure_schema(conn)
             row = conn.execute(
                 "SELECT COALESCE(MAX(obj_id), 0) FROM posts WHERE seller_id = ?",
@@ -179,8 +168,7 @@ def _wrap_registration_view(original_view, is_admin):
 
         response = original_view(*args, **kwargs)
 
-        conn = sqlite3.connect(_database_path())
-        with conn:
+        with database_connection() as conn:
             _ensure_schema(conn)
             created_ids = [
                 row[0]
@@ -230,8 +218,7 @@ def _wrap_edit_view(original_view):
         post_id = request.form.get("post_id")
         own_post = False
         if post_id:
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 row = conn.execute(
                     "SELECT seller_id FROM posts WHERE obj_id = ?",
                     [post_id],
@@ -243,8 +230,7 @@ def _wrap_edit_view(original_view):
         response = original_view(*args, **kwargs)
 
         if post_id:
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 _ensure_schema(conn)
                 if request.form.get("extra_label"):
                     text = _overflow_text(
@@ -275,8 +261,7 @@ def _wrap_create_event(original_view):
         response = original_view(*args, **kwargs)
 
         if request.method == "POST":
-            conn = sqlite3.connect(_database_path())
-            with conn:
+            with database_connection() as conn:
                 _ensure_schema(conn)
                 conn.execute("DELETE FROM extra_labels")
 
@@ -286,8 +271,7 @@ def _wrap_create_event(original_view):
 
 
 def _get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
-    conn = sqlite3.connect(_database_path())
-    with conn:
+    with database_connection() as conn:
         _ensure_schema(conn)
         cur = conn.cursor()
 
@@ -374,8 +358,7 @@ def _get_labels_pdf(selected_id=None, only_printed=False, mark_printed=False):
 
 def register_routes(app):
     """Register storage, form hooks and PDF support for extra labels."""
-    conn = sqlite3.connect(app.config["DATABASE"])
-    with conn:
+    with database_connection(app=app) as conn:
         _ensure_schema(conn)
 
     app.jinja_env.globals["post_has_extra_label"] = (

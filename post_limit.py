@@ -2,10 +2,12 @@
 
 """Configurable maximum number of registered auction posts."""
 
+from database import database_connection
+
 import sqlite3
 from functools import wraps
 
-from flask import current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 
@@ -14,10 +16,6 @@ AUCTION_FLAG_COLUMN = 'is_auction'
 TRIGGER_NAME = 'enforce_max_registered_auction_posts'
 OLD_TRIGGER_NAME = 'enforce_max_registered_posts'
 TRIGGER_ERROR = 'MAX_REGISTERED_POSTS_REACHED'
-
-
-def _database_path():
-    return current_app.config['DATABASE']
 
 
 def _table_exists(cur, table_name):
@@ -116,8 +114,7 @@ def _ensure_schema(conn):
 
 
 def _get_limit_status():
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    with conn:
+    with database_connection(timeout=30) as conn:
         _ensure_schema(conn)
         cur = conn.cursor()
         cur.execute(
@@ -136,8 +133,7 @@ def _get_limit_status():
 
 
 def _get_auction_type_ids():
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    with conn:
+    with database_connection(timeout=30) as conn:
         _ensure_schema(conn)
         cur = conn.cursor()
         cur.execute('SELECT type_id FROM used_types WHERE is_auction = 1 ORDER BY type_id')
@@ -158,8 +154,7 @@ def _admin_required(func):
 
 @_admin_required
 def post_limit_settings():
-    conn = sqlite3.connect(_database_path(), timeout=30)
-    with conn:
+    with database_connection(timeout=30) as conn:
         _ensure_schema(conn)
 
         if request.method == 'POST':
@@ -225,8 +220,7 @@ def _handle_limit_error(error, fallback_endpoint):
 def _wrap_registration_view(original_view, fallback_endpoint):
     @wraps(original_view)
     def wrapped(*args, **kwargs):
-        conn = sqlite3.connect(_database_path(), timeout=30)
-        with conn:
+        with database_connection(timeout=30) as conn:
             _ensure_schema(conn)
 
         try:
@@ -241,8 +235,7 @@ def _wrap_event_view(original_view, preserve_limit):
     @wraps(original_view)
     def wrapped(*args, **kwargs):
         max_posts = None
-        conn = sqlite3.connect(_database_path(), timeout=30)
-        with conn:
+        with database_connection(timeout=30) as conn:
             _ensure_schema(conn)
             if preserve_limit and _table_exists(conn.cursor(), 'auction_info'):
                 cur = conn.cursor()
@@ -254,8 +247,7 @@ def _wrap_event_view(original_view, preserve_limit):
 
         # create_event recreates used_types without the new flag. edit_event also
         # repopulates it from all_types. Synchronize the derived table afterwards.
-        conn = sqlite3.connect(_database_path(), timeout=30)
-        with conn:
+        with database_connection(timeout=30) as conn:
             _ensure_schema(conn)
             if preserve_limit and request.method == 'POST':
                 conn.execute('UPDATE auction_info SET max_registered_posts = ?', [max_posts])
