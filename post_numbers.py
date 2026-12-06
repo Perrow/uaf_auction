@@ -51,8 +51,10 @@ def configure_event_number_sequences(conn):
     old_auction = rows["auction"]
     old_fixed = rows["fixed_price"]
     fixed_floor = max(999, min(old_auction, 9999))
-    if old_fixed < 100000:
-        fixed_floor = max(fixed_floor, min(old_fixed, 9999))
+    # Legacy fixed-price counters start at 99999 (or higher), not at 999.
+    # They never allocated numbers in the new four-digit range.
+    if old_fixed < MAX_POST_NUMBER + 1:
+        fixed_floor = max(fixed_floor, old_fixed)
     conn.executemany(
         "UPDATE post_number_sequences SET last_id = ?, max_id = ? WHERE sale_type = ?",
         [(min(old_auction, 999), 999, "auction"), (fixed_floor, 9999, "fixed_price")],
@@ -90,3 +92,20 @@ def next_post_number(conn, sale_type):
     return conn.execute(
         "SELECT last_id FROM post_number_sequences WHERE sale_type = ?", (series,),
     ).fetchone()[0]
+
+
+def repair_legacy_fixed_price_counter(conn):
+    """Repair the erroneous 9999 counter when no four-digit ID was allocated."""
+    # AUTOINCREMENT records deleted IDs as well. A high-water mark below 1000
+    # proves that no number in the fixed-price interval was ever assigned
+    # in this database since the last reset.
+    high_water = conn.execute(
+        "SELECT COALESCE((SELECT MAX(seq) FROM sqlite_sequence WHERE name = 'posts'), 0)"
+    ).fetchone()[0]
+    if high_water < FIXED_PRICE_START:
+        conn.execute(
+            """UPDATE post_number_sequences SET last_id = ?
+               WHERE sale_type = 'fixed_price' AND last_id = ? AND max_id = ?
+                 AND NOT EXISTS (SELECT 1 FROM posts WHERE obj_id >= ?)""",
+            (FIXED_PRICE_START - 1, MAX_POST_NUMBER, MAX_POST_NUMBER, FIXED_PRICE_START),
+        )
