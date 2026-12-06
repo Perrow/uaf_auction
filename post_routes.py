@@ -130,31 +130,47 @@ def register_many_posts():
 
 
 def list_posts():
-    """
-    Page for listing all posts in the database
-    """
+    """Show registered posts with optional filtering and scientific name order."""
+    sale_type = request.args.get("sale_type", "all")
+    if sale_type not in {"auction", "fixed_price"}:
+        sale_type = "all"
+    sort = request.args.get("sort", "number")
+    order_by = {
+        "number": "posts.obj_id",
+        "name_asc": "name_missing, TRIM(posts.scientific_name) COLLATE NOCASE ASC, posts.obj_id",
+        "name_desc": "name_missing, TRIM(posts.scientific_name) COLLATE NOCASE DESC, posts.obj_id",
+    }
+    if sort not in order_by:
+        sort = "number"
+
     with database_connection() as conn:
-        cur = conn.cursor()
-        nr_posts = []
-        cur.execute("select count(*) from posts")
-        res = cur.fetchone()
-        nr_posts.append("Antal poster: {}".format(res[0]))
-        cur.execute("SELECT count(posts.type), used_types.sale_type from posts LEFT JOIN used_types ON posts.type = used_types.type_id group by used_types.sale_type")
-        res = cur.fetchall()
+        counts = dict(conn.execute(
+            """SELECT used_types.sale_type, COUNT(*)
+               FROM posts
+               LEFT JOIN used_types ON posts.type = used_types.type_id
+               GROUP BY used_types.sale_type"""
+        ))
+        rows = conn.execute(
+            f"""SELECT posts.obj_id, posts.scientific_name, posts.plain_name, posts.description,
+                       used_types.description,
+                       TRIM(COALESCE(posts.scientific_name, '')) = '' AS name_missing
+                FROM posts
+                INNER JOIN used_types ON posts.type = used_types.type_id
+                WHERE ? = 'all' OR used_types.sale_type = ?
+                ORDER BY {order_by[sort]}""",
+            (sale_type, sale_type),
+        ).fetchall()
 
-        for row in res:
-            if row[1] == "auction":
-                nr_posts.append("Auktion: {}".format(row[0]))
-            if row[1] == "fixed_price":
-                nr_posts.append("Fastpris: {}".format(row[0]))
-
-        cur.execute("""SELECT  posts.obj_id, posts.scientific_name, posts.plain_name, posts.description, used_types.description
-        FROM posts
-        INNER JOIN used_types
-        ON posts.type=used_types.type_id""")
-        result = cur.fetchall()
-        return render_template('list_all_posts.html', heading="Anmälda poster", nr_posts=nr_posts, data=result)
-
+    return render_template(
+        "list_all_posts.html",
+        heading="Anmälda poster",
+        total_posts=sum(counts.values()),
+        auction_posts=counts.get("auction", 0),
+        fixed_price_posts=counts.get("fixed_price", 0),
+        data=rows,
+        sale_type=sale_type,
+        sort=sort,
+    )
 
 
 def list_my_posts():

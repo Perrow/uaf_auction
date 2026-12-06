@@ -5,16 +5,41 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
         <div>
             <h1 class="mb-1">{{ heading }}</h1>
-            <div class="text-body-secondary">{{ nr_posts[0] }} · {{ nr_posts[1] }} · {{ nr_posts[2] }}</div>
+            <div class="text-body-secondary">Antal poster: {{ total_posts }} · Auktion: {{ auction_posts }} · Fastpris: {{ fixed_price_posts }}</div>
         </div>
     </div>
 
+    <form class="row g-2 align-items-end mb-4" method="get" action="{{ url_for('list_posts') }}">
+        <div class="col-12 col-sm-auto">
+            <label class="form-label" for="post-sale-type">Försäljningstyp</label>
+            <select class="form-select" id="post-sale-type" name="sale_type">
+                <option value="all"{% if sale_type == 'all' %} selected{% endif %}>Alla</option>
+                <option value="auction"{% if sale_type == 'auction' %} selected{% endif %}>Auktion</option>
+                <option value="fixed_price"{% if sale_type == 'fixed_price' %} selected{% endif %}>Fastpris</option>
+            </select>
+        </div>
+        <div class="col-12 col-sm-auto">
+            <label class="form-label" for="post-sort">Sortera efter</label>
+            <select class="form-select" id="post-sort" name="sort">
+                <option value="number"{% if sort == 'number' %} selected{% endif %}>Postnummer</option>
+                <option value="name_asc"{% if sort == 'name_asc' %} selected{% endif %}>Vetenskapligt namn, A–Ö</option>
+                <option value="name_desc"{% if sort == 'name_desc' %} selected{% endif %}>Vetenskapligt namn, Ö–A</option>
+            </select>
+        </div>
+        <div class="col-12 col-sm-auto">
+            <button type="submit" class="btn btn-primary">Visa poster</button>
+        </div>
+    </form>
+
+    {% if not data %}
+        <p class="alert alert-info" role="status">Inga poster matchar filtret.</p>
+    {% else %}
     <div class="table-responsive">
         <table class="table table-hover align-middle" id="sorted_table" data-sortable>
             <thead class="table-light">
             <tr>
                 <th>Nr</th>
-                <th>Vetenskapligt namn</th>
+                <th data-sort="none">Vetenskapligt namn</th>
                 <th>Namn</th>
                 <th>Beskrivning</th>
                 <th>Godstyp</th>
@@ -29,25 +54,26 @@
             {% for row in data %}
                 <tr>
                     <td>{{ row[0] }}</td>
-                    <td>{{ row[1] }}</td>
+                    <td>{{ row[1]|trim if row[1] and row[1]|trim else "–" }}</td>
                     <td>{{ row[2] }}</td>
                     <td>{{ row[3] }}</td>
                     <td>{{ row[4] }}</td>
                     <td>
                         <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noreferrer"
-                           href="https://www.google.com/images?q={% if row[1] != '' %}{{ row[1] }}{% else %}{{ row[2] }}{% endif %}">
+                           href="https://www.google.com/images?q={{ (row[1] or "")|trim or row[2] }}">
                             <i class="fa fa-picture-o" aria-hidden="true"></i> Bildsök
                         </a>
                     </td>
                     {% if current_user.is_admin %}
-                        <td><a class="btn btn-sm btn-warning" href="{{ url_for('edit_post') }}/{{ row[0] }}"><i class="fa fa-pencil" aria-hidden="true"></i> Editera</a></td>
-                        <td><a class="btn btn-sm btn-danger" href="{{ url_for('delete_post') }}/{{ row[0] }}"><i class="fa fa-trash" aria-hidden="true"></i> Ta bort</a></td>
+                        <td><a class="btn btn-sm btn-warning" href="{{ url_for('edit_post', post_id=row[0]) }}"><i class="fa fa-pencil" aria-hidden="true"></i> Editera</a></td>
+                        <td><a class="btn btn-sm btn-danger" href="{{ url_for('delete_post', post_id=row[0]) }}"><i class="fa fa-trash" aria-hidden="true"></i> Ta bort</a></td>
                     {% endif %}
                 </tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
+    {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}
