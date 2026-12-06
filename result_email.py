@@ -75,6 +75,7 @@ def _eligible_sellers():
                 FROM posts
                 WHERE posts.seller_id = sellers.seller_id
                   AND posts.sold_price > 0
+                  AND posts.sold_on IS NOT 'unsold'
             )
             ORDER BY sellers.seller_id
             """

@@ -135,7 +135,7 @@ def get_economic_report_pdf():
             club = seller[2]
 
             # Get sold total sum and count sold posts
-            cur.execute("SELECT sum(sold_price), count(sold_price) FROM posts WHERE seller_id=? and sold_price>0", [seller_id])
+            cur.execute("SELECT sum(sold_price), count(sold_price) FROM posts WHERE seller_id=? AND sold_price>0 AND sold_on IS NOT 'unsold'", [seller_id])
             sold = cur.fetchone()
             try:
                 tot_sold = int(sold[0])
@@ -158,7 +158,7 @@ def get_economic_report_pdf():
 
             cur.execute(""" Select posts.seller_id, posts.type, sum(posts.sold_price), posts.sold_on, used_types.description FROM posts
                             LEFT JOIN used_types on used_types.type_id=posts.type
-                            WHERE posts.seller_id=?  and sold_price>0
+                            WHERE posts.seller_id=? AND sold_price>0 AND posts.sold_on IS NOT 'unsold'
                             GROUP BY type, sold_on
                             ORDER BY posts.sold_on ASC""", [seller_id])
             sold_stats = cur.fetchall()
@@ -203,7 +203,7 @@ def get_economic_report_pdf():
             stat[key] = row[1]
 
         # Get total sum and number of sales per auction or fleamarket
-        cur.execute("SELECT sum(sold_price), count(sold_price), sold_on FROM posts WHERE sold_price>0 GROUP BY sold_on")
+        cur.execute("SELECT sum(sold_price), count(sold_price), sold_on FROM posts WHERE sold_price>0 AND sold_on IS NOT 'unsold' GROUP BY sold_on")
         res2 = cur.fetchall()
         tot_sold_sum = 0
 
@@ -273,7 +273,7 @@ def get_clerk_receipt_pdf():
         cur = conn.cursor()
         sql = """SELECT sellers.name, SUM(sold_price) FROM posts
                  JOIN sellers ON sellers.seller_id = posts.sold_by
-                 WHERE posts.sold_by = ?"""
+                 WHERE posts.sold_by = ? AND posts.sold_on IS NOT 'unsold'"""
         cur.execute(sql, [clerk_id])
         data = cur.fetchone()
         m_c_r_p = make_clerk_receipt_pdf.make_clerk_receipt_pdf(event_name, club_name, club_short_name,  event_date, event_city)
@@ -414,7 +414,7 @@ def get_compilation_pdf(selected_id=None, only_checked=False, include_receipt=Tr
             names = cur.fetchone()
             seller_name = " ".join(names)
             # Get sold total sum
-            cur.execute("SELECT sum(sold_price) FROM posts WHERE seller_id=? and sold_price>0", [seller_id])
+            cur.execute("SELECT sum(sold_price) FROM posts WHERE seller_id=? AND sold_price>0 AND sold_on IS NOT 'unsold'", [seller_id])
             sold_for = cur.fetchone()[0]
 
             try:
@@ -433,7 +433,7 @@ def get_compilation_pdf(selected_id=None, only_checked=False, include_receipt=Tr
             res = cur.fetchall()
             data_posts = [[u'Post', u'Typ', u'Namn', u'Pris', u'Såld på', u'incheckad']]
             for posts in res:
-                if posts[3] is None:  # Unsold objects will get an empty price column
+                if posts[3] is None or posts[4] == "unsold":
                     price = ""
                 else:
                     price = int(posts[3])

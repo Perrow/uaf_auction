@@ -305,7 +305,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setText('checked_in', data.is_checked_in !== 'yes' ? 'Ej incheckad post' : '');
             setText('closed', data.is_closed === 'yes' ? 'Säljaren är stängd' : '');
 
-            if (data.sold_on !== null) {
+            if (data.sold_on !== null && data.sold_on !== 'unsold') {
                 setText('sold', 'Redan sålt');
                 priceInput.value = data.sold_price ?? '';
             } else {

@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function () {
         setText('next_description', data.description);
         setText('next_seller_name', data.name ? `Säljare: ${data.name}` : '');
         setAlert('next_type', data.type && data.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
-        setAlert('next_sold', data.sold_on !== null && data.sold_on !== undefined ? 'Redan sålt' : '');
+        setAlert('next_sold', data.sold_on !== null && data.sold_on !== 'unsold' && data.sold_on !== undefined ? 'Redan sålt' : '');
     }
 
     function readStoredPost() {

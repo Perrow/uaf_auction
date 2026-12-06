@@ -159,7 +159,7 @@ def list_posts():
         rows = conn.execute(
             f"""SELECT posts.obj_id, posts.scientific_name, posts.plain_name, posts.description,
                        used_types.description,
-                       TRIM(COALESCE(posts.scientific_name, '')) = '' AS name_missing
+                       TRIM(COALESCE(posts.scientific_name, '')) = '' AS name_missing, posts.sold_on
                 FROM posts
                 INNER JOIN used_types ON posts.type = used_types.type_id
                 WHERE ? = 'all' OR used_types.sale_type = ?

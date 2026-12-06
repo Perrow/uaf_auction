@@ -157,11 +157,11 @@ def _confirm_flea_market_payment(payment_id, expected_signature):
             )
 
         for post_id, price in items:
-            cur.execute('SELECT sold_on FROM posts WHERE obj_id = ?', [post_id])
+            cur.execute('SELECT sold_on, payment_id FROM posts WHERE obj_id = ?', [post_id])
             post = cur.fetchone()
             if post is None:
                 raise ValueError('Post {} finns inte i databasen.'.format(post_id))
-            if post[0] is not None:
+            if post[0] not in (None, '', 'unsold') or post[1] is not None:
                 raise ValueError('Post {} är redan såld.'.format(post_id))
 
             cur.execute(

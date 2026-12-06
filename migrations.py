@@ -374,9 +374,33 @@ def _add_separate_post_numbers(conn):
         """
     )
 
+def _add_sale_corrections(conn):
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sale_corrections (
+            correction_id INTEGER PRIMARY KEY,
+            post_id INTEGER NOT NULL,
+            seller_id INTEGER,
+            event_name TEXT,
+            event_date TEXT,
+            previous_sold_on TEXT NOT NULL,
+            previous_sold_price NUMERIC,
+            previous_sold_by TEXT,
+            previous_sold_at TEXT,
+            corrected_by TEXT NOT NULL,
+            corrected_by_name TEXT NOT NULL,
+            corrected_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_sale_corrections_post ON sale_corrections(post_id)"
+    )
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
-    _add_registration_deadline, _add_separate_post_numbers,
+    _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections,
 )
 
 

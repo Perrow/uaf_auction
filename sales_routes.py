@@ -2,10 +2,11 @@
 
 import time
 
-from flask import flash, jsonify, render_template, request
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from database import database_connection
+from sale_corrections import mark_post_unsold
 from sales_permissions import sales_required
 
 
@@ -15,6 +16,10 @@ def register_routes(app, admin_required):
         app.add_url_rule(f"/{view.__name__}", view_func=admin_required(view))
     app.add_url_rule("/auktion", view_func=sales_required(auction), methods=["GET", "POST"])
     app.add_url_rule("/loppis", view_func=sales_required(flea_market), methods=["GET", "POST"])
+    app.add_url_rule(
+        "/posts/<int:post_id>/mark-unsold",
+        view_func=admin_required(mark_post_unsold), methods=["GET", "POST"],
+    )
 
     app.add_url_rule("/json_get_type/<type_nr>", view_func=json_get_type)
     app.add_url_rule("/json/<post_id>", view_func=get_json)
@@ -50,24 +55,32 @@ def auction():
     """
     if request.method == 'POST':
         post_id = request.form['post_id']
-        price = request.form['price']
-        sale_type = request.form['sale_type']
-        sold = False
-        unsold = False
-        if request.form['submit'] == 'Osåld':
-            unsold = True
-        elif request.form['submit'] == 'Skicka':
-            sold = True
-
-        with database_connection() as conn:
-            cur = conn.cursor()
-            if sold:
-                if post_id != "":
-                    cur.execute("UPDATE Posts SET sold_price=?, sold_on=?, time_stamp_sold=? WHERE obj_id=?", (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), post_id))
-                    flash("Post {} registrerad som såld.".format(post_id))
-            if unsold:
-                if post_id != "":
-                    cur.execute("UPDATE Posts SET sold_on=?, time_stamp_sold=? WHERE obj_id=?", ("unsold", time.strftime("%Y-%m-%d %H:%M:%S"), post_id))
+        action = request.form['submit']
+        if post_id and action in ('Skicka', 'Osåld'):
+            sold = action == 'Skicka'
+            sold_on = 'auktion' if sold else 'unsold'
+            price = request.form['price'] if sold else None
+            with database_connection() as conn:
+                updated = conn.execute(
+                    """
+                    UPDATE posts
+                    SET sold_price = ?, sold_on = ?, time_stamp_sold = ?, sold_by = NULL
+                    WHERE obj_id = ? AND payment_id IS NULL
+                      AND COALESCE(sold_on, '') IN ('', 'unsold')
+                    """,
+                    (price, sold_on, time.strftime("%Y-%m-%d %H:%M:%S"), post_id),
+                ).rowcount
+                unchanged_post = None if updated else conn.execute(
+                    "SELECT obj_id FROM posts WHERE obj_id = ?", (post_id,)
+                ).fetchone()
+            if not updated and unchanged_post is None:
+                flash(f"Post {post_id} finns inte.")
+            elif updated and sold:
+                flash(f"Post {post_id} registrerad som såld.")
+            elif not updated:
+                if not sold and current_user.is_admin:
+                    return redirect(url_for("mark_post_unsold", post_id=unchanged_post[0]))
+                flash("Posten har redan en registrerad försäljning eller betalning.")
 
     sold_statistic = get_sold_statistic()
     return render_template('auktion.html', sold_statistic=sold_statistic)
@@ -88,8 +101,19 @@ def flea_market():
         cur = conn.cursor()
         for post_id, price in sold_items:
             if post_id != "":
-                cur.execute("UPDATE Posts SET sold_price=?, sold_on=?, time_stamp_sold=?, sold_by=? WHERE obj_id=?", (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), clerk_id, post_id))
-                flash("Post {} registrerad som såld för {} kronor.".format(post_id, price))
+                updated = cur.execute(
+                    """
+                    UPDATE posts
+                    SET sold_price = ?, sold_on = ?, time_stamp_sold = ?, sold_by = ?
+                    WHERE obj_id = ? AND payment_id IS NULL
+                      AND COALESCE(sold_on, '') IN ('', 'unsold')
+                    """,
+                    (price, sale_type, time.strftime("%Y-%m-%d %H:%M:%S"), clerk_id, post_id),
+                ).rowcount
+                if updated:
+                    flash(f"Post {post_id} registrerad som såld för {price} kronor.")
+                else:
+                    flash(f"Post {post_id} kunde inte registreras som såld.")
 
     sold_statistic = get_sold_statistic()
     return render_template('flea_market.html', sold_statistic=sold_statistic)
@@ -127,7 +151,9 @@ def get_json(post_id):
 
         cur.execute("""
         SELECT posts.obj_id, sellers.name, posts.description, posts.scientific_name, posts.plain_name,
-            posts.sold_on, posts.fixed_price, posts.sold_price, used_types.sale_type as type, posts.minimum_price,
+            posts.sold_on, posts.fixed_price,
+            CASE WHEN posts.sold_on IS NOT 'unsold' THEN posts.sold_price END AS sold_price,
+            used_types.sale_type as type, posts.minimum_price,
             posts.is_checked_in, posts.is_closed
         FROM sellers
         INNER JOIN posts

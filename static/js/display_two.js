@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
         setText('current_description', value.description);
         setText('current_seller_name', value.name ? `Säljare: ${value.name}` : '');
         setAlert('current_type', value.type && value.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
-        setAlert('current_sold', value.sold_on !== null && value.sold_on !== undefined ? 'Redan sålt' : '');
+        setAlert('current_sold', value.sold_on !== null && value.sold_on !== 'unsold' && value.sold_on !== undefined ? 'Redan sålt' : '');
     }
 
     function displayNext(data) {
