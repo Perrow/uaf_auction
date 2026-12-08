@@ -60,3 +60,16 @@ def test_all_posts_shows_configured_limit_independent_of_filter(client, database
     query("UPDATE auction_info SET max_registered_posts = NULL")
     html = client.get("/list").get_data(as_text=True)
     assert "Antal poster: 1 · Auktion: 0 · Fastpris: 1" in html
+
+
+@pytest.mark.parametrize("sale_type", ["all", "auction", "fixed_price"])
+def test_all_posts_shows_registration_deadline(client, database, sale_type):
+    _, query = database
+    query("UPDATE auction_info SET registration_deadline_utc = NULL")
+    html = client.get("/list", query_string={"sale_type": sale_type}).get_data(as_text=True)
+    assert "Föranmälan stänger" not in html
+
+    query("UPDATE auction_info SET registration_deadline_utc = '2026-12-18T07:00:00+00:00'")
+    response = client.get("/list", query_string={"sale_type": sale_type})
+    assert response.status_code == 200
+    assert "· Föranmälan stänger 2026-12-18 08:00</div>" in response.get_data(as_text=True)
