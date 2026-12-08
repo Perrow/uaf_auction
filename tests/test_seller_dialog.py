@@ -21,7 +21,7 @@ def test_seller_dialog_keeps_contact_details_and_actions(client, login, database
     assert "Testvägen 2" in dialog
     assert "seller@example.invalid" in dialog
     assert "Testklubb" in dialog
-    assert "Ta bort Kassa" in dialog
+    assert "Ta bort kassabehörighet" in dialog
     assert "data-confirm=" in dialog
 
     with app.test_request_context():
