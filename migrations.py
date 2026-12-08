@@ -487,11 +487,25 @@ def _event_scoped_numbering(conn):
         conn.execute(f"ALTER TABLE {table} ADD COLUMN event_generation INTEGER NOT NULL DEFAULT 0")
 
 
+def _add_receipt_number_sequence(conn):
+    conn.execute(
+        """CREATE TABLE receipt_number_sequence (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            last_number INTEGER NOT NULL CHECK(last_number BETWEEN 0 AND 999)
+        )"""
+    )
+    conn.execute("INSERT INTO receipt_number_sequence VALUES (1, 0)")
+    # Previous test codes cannot be confirmed using the new format.
+    # Preserve completed sales and payments; invalidate only pending checkout codes.
+    conn.execute("DELETE FROM pending_receipts")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
     _add_digital_receipts, _add_post_messages, _add_account_email_changes,
     _event_scoped_numbering, repair_legacy_fixed_price_counter,
+    _add_receipt_number_sequence,
 )
 
 
