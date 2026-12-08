@@ -227,7 +227,7 @@ class ZLabels(object):
         else:
             return text
 
-    def _draw_fixed_price(self, canvas, center_x, baseline_y, price):
+    def _draw_price(self, canvas, center_x, baseline_y, price):
         amount = str(int(price))
         currency = " kr"
         available_width = self.left_margin - 1.5 * mm
@@ -406,7 +406,7 @@ class ZLabels(object):
                     fixed_price_center = label_x_left + self.left_margin / 2
                     canvas.drawCentredString(fixed_price_center, label_y_top - self.row_height * 6, u"Fastpris")
                     if post_fixed_price is not None and len(str(post_fixed_price)) > 0:
-                        self._draw_fixed_price(
+                        self._draw_price(
                             canvas, fixed_price_center,
                             label_y_top - self.row_height * 6 - 5.2 * mm,
                             post_fixed_price,
@@ -416,8 +416,11 @@ class ZLabels(object):
                     if post_min_price is not None and len(str(post_min_price)) > 0:
                         canvas.setFont(self.font, 6)
                         canvas.drawCentredString(left_column_center, label_y_top - self.row_height * 6 - 2.2 * mm, u"Minimipris")
-                        canvas.setFont(self.bold_font, 7)
-                        canvas.drawCentredString(left_column_center, label_y_top - self.row_height * 6 - 4.8 * mm, "{} kr".format(int(post_min_price)))
+                        self._draw_price(
+                            canvas, label_x_left + self.left_margin / 2,
+                            label_y_top - self.row_height * 6 - 6.2 * mm,
+                            post_min_price,
+                        )
 
                 if extra_label_text is not None:
                     (
