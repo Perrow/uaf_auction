@@ -4,6 +4,7 @@
 
 from database import database_connection
 from sales_permissions import sales_required
+from receipt_codes import allocate_receipt_code
 
 import datetime
 import hashlib
@@ -78,21 +79,6 @@ def _pending_receipt(conn):
     ).fetchone()
 
 
-def _receipt_code(conn):
-    while True:
-        code = secrets.token_urlsafe(16)
-        exists = conn.execute(
-            """
-            SELECT 1 FROM digital_receipts WHERE receipt_code = ?
-            UNION ALL
-            SELECT 1 FROM pending_receipts WHERE receipt_code = ?
-            """,
-            (code, code),
-        ).fetchone()
-        if not exists:
-            return code
-
-
 def create_pending_payment(items):
     """Reuse the active basket or allocate a new payment and receipt code."""
     items = normalize_items(items)
@@ -129,7 +115,7 @@ def create_pending_payment(items):
             [reference, format(amount, 'f'), _timestamp(now)],
         )
         payment_id = cur.lastrowid
-        code = _receipt_code(conn)
+        code = allocate_receipt_code(conn)
         conn.execute(
             "INSERT INTO pending_receipts (checkout_token, cashier_id, payment_id, items_signature, receipt_code) VALUES (?, ?, ?, ?, ?)",
             (_checkout_token(), current_user.get_id(), payment_id, signature, code),
