@@ -38,7 +38,7 @@ def test_seller_deadline_blocks_new_posts_but_keeps_edit_and_can_be_removed(clie
     assert b'value="2099-12-01T18:00"' in client.get(setting_url).data
     login()
     assert b'id="register_form"' in client.get("/register_many_posts").data
-    assert client.post("/register_many_posts", data=POST).status_code == 200
+    assert client.post("/register_many_posts", data=POST).location == "/list_my_posts"
     assert query("SELECT COUNT(*) FROM posts") == [(3,)]
 
     login("admin")
@@ -58,7 +58,7 @@ def test_seller_deadline_blocks_new_posts_but_keeps_edit_and_can_be_removed(clie
     assert set_deadline("").location == setting_url
     assert query("SELECT registration_deadline_utc FROM auction_info") == [(None,)]
     login()
-    assert client.post("/register_many_posts", data=POST).status_code == 200
+    assert client.post("/register_many_posts", data=POST).location == "/list_my_posts"
     assert query("SELECT COUNT(*) FROM posts") == [(4,)]
 
 
@@ -69,5 +69,5 @@ def test_deadline_and_auction_limit_both_apply(client, login, database):
     login()
     assert client.post("/register_many_posts", data=dict(POST, type="1")).status_code == 302
     assert query("SELECT COUNT(*) FROM posts") == [(2,)]
-    assert client.post("/register_many_posts", data=POST).status_code == 200
+    assert client.post("/register_many_posts", data=POST).location == "/list_my_posts"
     assert query("SELECT COUNT(*) FROM posts") == [(3,)]

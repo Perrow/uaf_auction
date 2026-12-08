@@ -115,6 +115,7 @@ def register_many_posts():
 
         flash("{} poster registrerade.".format(nr_posts))
         send_email("uaf_auction: posts registered", 'Seller no {} registered {} posts.\n {}\n {}'.format(seller_id, nr_posts, scinames, popnames))
+        return redirect(url_for('list_my_posts'))
 
     # Fetch sale types from database, generate a select for the default sale type
     select = '<select  class="selectpicker form-control" id="master_type" name="master_type">'

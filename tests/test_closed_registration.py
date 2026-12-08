@@ -52,7 +52,12 @@ def test_closed_registration_blocks_seller_post_but_can_be_reopened(client, logi
     assert login("admin").status_code == 302
     assert client.post("/open_close_registration", data={"open_registration_button": "yes"}).status_code == 302
     assert login().status_code == 302
-    assert client.post("/register_many_posts", data=registration_data()).status_code == 200
+    response = client.post("/register_many_posts", data=registration_data())
+    assert response.status_code == 302
+    assert response.location == "/list_my_posts"
+    html = client.get(response.location).get_data(as_text=True)
+    assert "Ny fastprispost" in html
+    assert "1 poster registrerade." in html
     (post_id,), = query("SELECT obj_id FROM posts WHERE plain_name = 'Ny fastprispost'")
     assert query("SELECT post_id FROM extra_labels") == [(post_id,)]
 

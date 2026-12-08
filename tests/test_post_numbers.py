@@ -43,8 +43,8 @@ def test_migration_seeds_auction_numbers_above_deleted_legacy_ids(database):
 def test_separate_series_work_through_labels_reports_and_sales(client, login, database, monkeypatch):
     _, query = database
     assert login().status_code == 302
-    assert client.post("/register_many_posts", data=post_form(2, "Ny fastprispost")).status_code == 200
-    assert client.post("/register_many_posts", data=post_form(1, "Ny auktionspost")).status_code == 200
+    assert client.post("/register_many_posts", data=post_form(2, "Ny fastprispost")).status_code == 302
+    assert client.post("/register_many_posts", data=post_form(1, "Ny auktionspost")).status_code == 302
     assert query("SELECT obj_id, plain_name FROM posts ORDER BY obj_id") == [
         (101, "Auktionspost"), (102, "Fastprispost"), (103, "Ny auktionspost"),
         (FIXED_PRICE_START, "Ny fastprispost"),
