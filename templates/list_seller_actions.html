@@ -86,7 +86,7 @@
                                     <form method="post" action="{{ url_for('set_cashier_role', seller_id=row[6]) }}">
                                         <button class="btn btn-link p-0 text-start" type="submit"
                                                 name="cashier" value="{{ 0 if row[9] else 1 }}">
-                                            {{ 'Ta bort Kassa' if row[9] else 'Gör Kassa' }}
+                                            {{ 'Ta bort kassabehörighet' if row[9] else 'Lägg till kassabehörighet' }}
                                         </button>
                                     </form>
                                 </li>
