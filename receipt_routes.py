@@ -2,17 +2,16 @@
 
 import hashlib
 import hmac
-import re
 import time
 
 from flask import current_app, make_response, render_template, request
 
 from database import database_connection
+from receipt_codes import CODE_PATTERN, normalize_receipt_code
 
 
 MAX_ATTEMPTS = 15
 WINDOW_SECONDS = 60
-CODE_PATTERN = re.compile(r"[A-Za-z0-9_-]{22}")
 
 
 def _track_attempt(conn):
@@ -45,7 +44,7 @@ def find_receipt():
     error = None
     status = 200
     if request.method == "POST":
-        code = request.form.get("receipt_code", "").strip()
+        code = normalize_receipt_code(request.form.get("receipt_code", ""))
         with database_connection(immediate=True) as conn:
             if not _track_attempt(conn):
                 error = "För många försök. Vänta en minut och försök sedan igen."

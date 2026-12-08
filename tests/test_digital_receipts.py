@@ -5,6 +5,7 @@ from urllib.error import URLError
 from werkzeug.datastructures import MultiDict
 
 from test_migrations import EVENT_FORM
+from receipt_codes import ALPHABET, decode_receipt_code
 
 
 def mock_swish(monkeypatch):
@@ -35,7 +36,9 @@ def test_receipt_is_stable_and_survives_post_edits_and_event_reset(app, client, 
     assert client.get("/loppis").status_code == 200
     retry = client.post("/swish_qr", json=items)
     code = get_code(created)
-    assert len(code) == 22
+    assert len(code) == 8
+    assert set(code) <= set(ALPHABET)
+    assert decode_receipt_code(code)[:2] == (1, 6)
     assert len(sent[0]["message"]["value"]) <= 50
     assert sent[0]["message"]["value"] == sent[1]["message"]["value"]
     assert created.headers["X-Payment-Id"] == retry.headers["X-Payment-Id"]
@@ -55,6 +58,8 @@ def test_receipt_is_stable_and_survives_post_edits_and_event_reset(app, client, 
     query("UPDATE auction_info SET event_name = 'Ändrat namn'")
     receipt = buyer.post("/hamta-kvitto", data={"receipt_code": code})
     assert receipt.status_code == 200
+    alias = code.lower().replace("0", "o").replace("1", "i")
+    assert buyer.post("/hamta-kvitto", data={"receipt_code": alias}).data == receipt.data
     assert receipt.headers["Cache-Control"] == "no-store"
     assert b"Auktionspost" in receipt.data and b"40,50 kr" in receipt.data
     assert b"Fastprispost" in receipt.data and b"60,00 kr" in receipt.data
@@ -74,6 +79,9 @@ def test_receipt_is_stable_and_survives_post_edits_and_event_reset(app, client, 
     }).status_code == 200
     query("INSERT INTO posts (obj_id, seller_id, type, plain_name, fixed_price) VALUES (101, 1, 2, 'Ny vara', 99)")
     assert buyer.post("/hamta-kvitto", data={"receipt_code": code}).data == receipt.data
+    new_qr = client.post("/swish_qr", json={"items": [{"post_id": 101, "price": 99}]})
+    assert new_qr.status_code == 200
+    assert decode_receipt_code(get_code(new_qr))[:2] == (1, 7)
 
 
 def test_cancel_invalidates_code_and_rejects_stale_confirmation(app, client, login, database, monkeypatch):
@@ -120,7 +128,7 @@ def test_failed_qr_and_lookup_limits(client, login, database, monkeypatch):
     assert client.post("/swish_qr", json=items).status_code == 200
     assert query("SELECT COUNT(*) FROM payments") == [(1,)]
     for _ in range(receipt_routes.MAX_ATTEMPTS):
-        assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 22}).status_code == 404
-    assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 22}).status_code == 429
-    assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 22},
+        assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 8}).status_code == 404
+    assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 8}).status_code == 429
+    assert client.post("/hamta-kvitto", data={"receipt_code": "a" * 8},
                        environ_overrides={"REMOTE_ADDR": "192.0.2.1"}).status_code == 404

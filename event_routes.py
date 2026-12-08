@@ -70,6 +70,7 @@ def create_event():
                 cur.execute(f"DELETE FROM {table}")
             cur.execute("DELETE FROM sqlite_sequence WHERE name = 'sellers'")
             reset_event_number_sequences(conn)
+            cur.execute("UPDATE receipt_number_sequence SET last_number = 0 WHERE id = 1")
             cur.execute("UPDATE event_generation SET generation = generation + 1 WHERE id = 1")
             cur.execute(
                 """INSERT INTO display_state (id, post_id, updated_at)
