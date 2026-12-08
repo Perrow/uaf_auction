@@ -9,13 +9,13 @@ echo "=== Hämtar senaste koden ==="
 git pull --ff-only
 
 echo "=== Aktiverar venv ==="
-source .venv/bin/activate
+source venv/bin/activate
 
 # Inaktivera venv även om något misslyckas
 trap 'deactivate' EXIT
 
 echo "=== Installerar beroenden ==="
-python -m pip install -r requirements-test.txt
+python -m pip install -q -r requirements-test.txt
 
 echo "=== Kör tester ==="
 python -m pytest -q
