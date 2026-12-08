@@ -177,7 +177,7 @@ def list_posts():
 
     return render_template(
         "list_all_posts.html",
-        heading="Anmälda poster",
+        heading="Föranmält gods",
         total_posts=sum(counts.values()),
         auction_posts=counts.get("auction", 0),
         max_auction_posts=max_auction_posts,
