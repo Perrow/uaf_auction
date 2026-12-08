@@ -150,6 +150,7 @@ def list_posts():
         sort = "number"
 
     with database_connection() as conn:
+        registration_status = get_seller_registration_status(conn)
         counts = dict(conn.execute(
             """SELECT used_types.sale_type, COUNT(*)
                FROM posts
@@ -183,6 +184,7 @@ def list_posts():
         max_auction_posts=max_auction_posts,
         registered_auction_posts=registered_auction_posts,
         fixed_price_posts=counts.get("fixed_price", 0),
+        registration_deadline=registration_status.deadline_display.replace(" kl. ", " ") if registration_status.deadline_display else None,
         data=rows,
         sale_type=sale_type,
         sort=sort,
