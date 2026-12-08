@@ -11,7 +11,7 @@ def test_cashier_role_and_sales_access(client, login, database, monkeypatch):
     login("admin")
     assert client.post("/cashier/2", data={"cashier": "1"}).location == "/list_seller_actions"
     assert query("SELECT is_cashier, isAdmin FROM sellers WHERE seller_id = 2") == [(1, "no")]
-    assert "Ta bort Kassa" in client.get("/list_seller_actions").get_data(as_text=True)
+    assert "Ta bort kassabehörighet" in client.get("/list_seller_actions").get_data(as_text=True)
 
     assert login().location == "/loppis"
     assert client.get("/").location == "/loppis"
