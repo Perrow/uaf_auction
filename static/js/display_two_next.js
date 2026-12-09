@@ -22,7 +22,12 @@ document.addEventListener('DOMContentLoaded', function () {
         element.classList.toggle('d-none', !message);
     };
 
-    function render(data) {
+    let speciesRequest;
+
+    async function render(data) {
+        speciesRequest?.abort();
+        renderSpeciesInfo('next_species', data?.species);
+
         const empty = document.getElementById('next_empty');
 
         if (!data) {
@@ -53,6 +58,25 @@ document.addEventListener('DOMContentLoaded', function () {
         setText('next_seller_name', data.name ? `Säljare: ${data.name}` : '');
         setAlert('next_type', data.type && data.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
         setAlert('next_sold', data.sold_on !== null && data.sold_on !== 'unsold' && data.sold_on !== undefined ? 'Redan sålt' : '');
+
+        const controller = new AbortController();
+        speciesRequest = controller;
+        try {
+            const response = await fetch('json/' + encodeURIComponent(data.obj_id) + '/announcer', {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal
+            });
+            if (response.ok) {
+                const post = await response.json();
+                if (!controller.signal.aborted) {
+                    renderSpeciesInfo('next_species', post.species, true);
+                }
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                console.error('Kunde inte hämta artinformation:', error);
+            }
+        }
     }
 
     function readStoredPost() {

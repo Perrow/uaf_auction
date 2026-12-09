@@ -28,6 +28,7 @@
         <div id="next_plain_name" class="display-4 fw-semibold mb-2"></div>
         <div id="next_scientific_name" class="display-5 fst-italic mb-3"></div>
         <div id="next_description" class="fs-2 mb-3"></div>
+        <section id="next_species" class="fs-4 mb-3 d-none" aria-label="Artinformation"></section>
         <div id="next_seller_name" class="fs-3 text-body-secondary"></div>
         <div id="next_type" class="alert alert-warning mt-3 mb-0 d-none"></div>
         <div id="next_sold" class="alert alert-danger mt-3 mb-0 d-none"></div>
@@ -35,6 +36,7 @@
     </section>
 </main>
 
+<script src="{{ url_for('static', filename='js/species_info.js') }}"></script>
 <script src="{{ url_for('static', filename='js/display_two_next.js') }}"></script>
 </body>
 </html>

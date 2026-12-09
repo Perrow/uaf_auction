@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Artkoppling{% endblock %}
+{% block body %}
+<main class="container py-4">
+    <h1>Artkoppling för post {{ post[0] }}</h1>
+    <p>{{ post[1] or '' }} {{ post[2] or '' }}</p>
+    <p>Kopplad art: {{ matched.scientific_name if matched else 'Ingen' }}</p>
+    <form method="get" class="mb-3">
+        <label for="q" class="form-label">Sök efter vetenskapligt namn eller synonym</label>
+        <div class="input-group">
+            <input id="q" name="q" class="form-control" value="{{ query }}">
+            <button class="btn btn-outline-primary">Sök</button>
+        </div>
+    </form>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="event_token" value="{{ event_token }}">
+        <label for="species_id" class="form-label">Artkoppling</label>
+        <select id="species_id" name="species_id" class="form-select mb-3" required>
+            <option value="auto" {% if post[3] is none %}selected{% endif %}>Matcha automatiskt</option>
+            <option value="none" {% if post[3] == 0 %}selected{% endif %}>Ingen artkoppling</option>
+            {% if post[3] and matched and matched not in species %}
+                <option value="{{ matched.id }}" selected>{{ matched.scientific_name }}</option>
+            {% endif %}
+            {% for item in species %}
+                <option value="{{ item.id }}" {% if item.id == post[3] %}selected{% endif %}>{{ item.scientific_name }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-primary">Spara koppling</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('list_posts') }}">Tillbaka till Föranmält gods</a>
+    </form>
+</main>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Artuppgifter{% endblock %}
+{% block body %}
+<main class="container py-4">
+    <h1>{{ 'Redigera art' if species_id else 'Lägg till art' }}</h1>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="mb-3">
+            <label for="scientific_name" class="form-label">Vetenskapligt namn</label>
+            <input id="scientific_name" name="scientific_name" class="form-control" value="{{ values.get('scientific_name', '') }}" required>
+        </div>
+        <div class="mb-3">
+            <label for="aliases" class="form-label">Synonymer, ett namn per rad</label>
+            <textarea id="aliases" name="aliases" rows="3" class="form-control">{{ values.get('aliases', '') }}</textarea>
+        </div>
+        <div class="mb-3">
+            <label for="announcer_notes" class="form-label">Utroparkommentar (intern)</label>
+            <textarea id="announcer_notes" name="announcer_notes" rows="4" class="form-control">{{ values.get('announcer_notes', '') }}</textarea>
+        </div>
+        <fieldset class="mb-3">
+            <legend>Publika artuppgifter</legend>
+            <p>Lämna okända värden tomma.</p>
+            <div class="row">
+                {% for field, label in [
+                    ('adult_size_cm', 'Maximal vuxenstorlek (cm)'),
+                    ('minimum_tank_l', 'Minsta rekommenderade akvarium (l)'),
+                    ('temperature_min_c', 'Lägsta rekommenderade temperatur (°C)'),
+                    ('temperature_max_c', 'Högsta rekommenderade temperatur (°C)')
+                ] %}
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ field }}" class="form-label">{{ label }}</label>
+                        <input id="{{ field }}" name="{{ field }}" class="form-control" inputmode="decimal" value="{{ values.get(field) if values.get(field) is not none else '' }}">
+                    </div>
+                {% endfor %}
+            </div>
+            {% for field, label in [('public_notes', 'Kompletterande information'), ('sources', 'Källor')] %}
+                <div class="mb-3">
+                    <label for="{{ field }}" class="form-label">{{ label }}</label>
+                    <textarea id="{{ field }}" name="{{ field }}" rows="3" class="form-control">{{ values.get(field, '') }}</textarea>
+                </div>
+            {% endfor %}
+        </fieldset>
+        <button class="btn btn-primary">Spara</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('species_list') }}">Tillbaka till artdatabasen</a>
+    </form>
+</main>
+{% endblock %}

@@ -8,6 +8,7 @@ from flask_login import current_user
 from database import database_connection
 from sale_corrections import mark_post_unsold
 from sales_permissions import sales_required
+from species_catalog import species_for_post
 
 
 def register_routes(app, admin_required):
@@ -24,6 +25,7 @@ def register_routes(app, admin_required):
 
     app.add_url_rule("/json_get_type/<type_nr>", view_func=json_get_type)
     app.add_url_rule("/json/<post_id>", view_func=get_json)
+    app.add_url_rule("/json/<post_id>/announcer", view_func=sales_required(announcer_post))
     app.add_url_rule("/json_get_sell_types", view_func=json_get_sell_types)
     app.add_url_rule("/json_sold", view_func=json_sold)
 
@@ -163,7 +165,13 @@ def json_get_type(type_nr):
             return jsonify({"error": "id not found"})
 
 
-def get_json(post_id):
+def announcer_post(post_id):
+    response = get_json(post_id, internal=True)
+    response.cache_control.no_store = True
+    return response
+
+
+def get_json(post_id, *, internal=False):
     """
     Returns post data as a jsonobject.
     Used by the auction and fleamarket pages to fetch information about the current post
@@ -178,7 +186,7 @@ def get_json(post_id):
             posts.sold_on, posts.fixed_price,
             CASE WHEN posts.sold_on IS NOT 'unsold' THEN posts.sold_price END AS sold_price,
             used_types.sale_type as type, posts.minimum_price,
-            posts.is_checked_in, posts.is_closed
+            posts.is_checked_in, posts.is_closed, posts.species_override_id
         FROM sellers
         INNER JOIN posts
         ON sellers.seller_id=posts.seller_id
@@ -190,8 +198,13 @@ def get_json(post_id):
         sql_result = cur.fetchall()
 
         if sql_result:
-            result = [dict(zip(columns, row)) for row in sql_result]
-            return jsonify(result[0])
+            result = dict(zip(columns, sql_result[0]))
+            override = result.pop("species_override_id")
+            if result["type"] == "auction":
+                species = species_for_post(result["scientific_name"], override, internal=internal)
+                if species:
+                    result["species"] = species
+            return jsonify(result)
         else:
 
             return jsonify({"error": "id not found"})

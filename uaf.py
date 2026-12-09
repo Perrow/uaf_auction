@@ -15,6 +15,7 @@ import post_routes
 import report_routes
 import sales_routes
 import seller_routes
+import species_routes
 from auth_routes import admin_required
 from database import database_connection
 
@@ -163,6 +164,7 @@ post_routes.register_routes(app, admin_required)
 post_message_routes.register_routes(app, admin_required)
 seller_routes.register_routes(app, admin_required)
 sales_routes.register_routes(app, admin_required)
+species_routes.register_routes(app, admin_required)
 admin_routes.register_routes(app, admin_required)
 label_routes.register_routes(app, admin_required)
 report_routes.register_routes(app, admin_required)

@@ -213,3 +213,28 @@ before using the version in production.
 Creating a new event clears the old event's sellers, posts and transactions
 and replaces the administrator account with the one entered in the form. It
 keeps the configured categories and printer settings.
+
+### Permanent artdatabas
+
+**Administration → Artdatabas** hanterar vetenskapliga namn, synonymer,
+utroparkommentarer och publika artuppgifter. En auktionspost kan matchas
+automatiskt via ett entydigt vetenskapligt namn eller en synonym. Använd
+**Föranmält gods → Artkoppling** för att välja en annan art eller stänga av
+matchning för den enskilda posten. Kommentarerna visas i **Auktion** och
+**Display → Nästa post**. Projektorvyerna visar de publika artuppgifterna för
+aktuell post.
+
+Artdatabasen skapas vid uppstart i `species.sqlite3` bredvid den konfigurerade
+tillfällesdatabasen (`DATABASE`). Ange vid behov en separat absolut sökväg via
+`SPECIES_DATABASE` i `config.cfg`. Programmet behöver skrivrättighet i
+katalogen. Ett nytt tillfälle bevarar artdatabasen. Manuella postkopplingar
+ligger i tillfällesdatabasen och gäller det tillfälle där de skapades.
+
+Säkerhetskopiera artdatabasen separat från tillfällesdatabasen, exempelvis
+med `sqlite3 /sökväg/species.sqlite3 ".backup /backup/species.sqlite3"` medan
+tjänsten körs. Funktionen **Ladda ner databasen** hämtar tillfällesdatabasen.
+Vid återställning, stoppa tjänsten, spara en kopia av den befintliga
+artdatabasen, återställ säkerhetskopian till den konfigurerade sökvägen och
+kontrollera filens ägare och rättigheter innan tjänsten startas. Om du
+återställer ett pågående tillfälle med manuella artkopplingar, använd en
+artdatabas från motsvarande säkerhetskopia så att art-ID:n hör ihop.

@@ -12,3 +12,5 @@ SMTP_PASSWORD='password'
 SMTP_FROM='username@example.com'
 SWISH_NUMBER=''
 NAVBAR_LOGO='img/logo_64.jpg'
+# Default: species.sqlite3 beside DATABASE. An absolute path can be set here.
+# SPECIES_DATABASE='/var/lib/uaf/species.sqlite3'

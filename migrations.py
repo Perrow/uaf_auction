@@ -500,12 +500,16 @@ def _add_receipt_number_sequence(conn):
     conn.execute("DELETE FROM pending_receipts")
 
 
+def _add_post_species_override(conn):
+    conn.execute("ALTER TABLE posts ADD COLUMN species_override_id INTEGER")
+
+
 _MIGRATIONS = (
     _create_core_tables, _upgrade_extensions, _add_cashier_role,
     _add_registration_deadline, _add_separate_post_numbers, _add_sale_corrections, _add_soft_deleted_posts,
     _add_digital_receipts, _add_post_messages, _add_account_email_changes,
     _event_scoped_numbering, repair_legacy_fixed_price_counter,
-    _add_receipt_number_sequence,
+    _add_receipt_number_sequence, _add_post_species_override,
 )
 
 
