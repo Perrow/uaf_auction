@@ -116,6 +116,7 @@ document.addEventListener('DOMContentLoaded', function () {
         setText('current_plain_name', data.plain_name);
         setText('current_scientific_name', data.scientific_name);
         setText('current_description', data.description);
+        renderSpeciesInfo('current_species', data.species);
         setText('current_seller_name', data.name ? `Säljare: ${data.name}` : '');
         setAlert('current_type', data.type && data.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
         setAlert('current_sold', data.sold_on !== null && data.sold_on !== 'unsold' && data.sold_on !== undefined ? 'Redan sålt' : '');

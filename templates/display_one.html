@@ -71,6 +71,7 @@
         <div id="current_plain_name" class="display-4 fw-semibold mb-2"></div>
         <div id="current_scientific_name" class="display-5 fst-italic mb-3"></div>
         <div id="current_description" class="fs-2 mb-3"></div>
+        <section id="current_species" class="fs-4 mb-3 d-none" aria-label="Artinformation"></section>
         <div id="current_seller_name" class="fs-3 text-body-secondary"></div>
         <div id="current_type" class="alert alert-warning mt-3 mb-0 d-none"></div>
         <div id="current_sold" class="alert alert-danger mt-3 mb-0 d-none"></div>
@@ -94,6 +95,7 @@
     <span id="latest-sale">Ingen försäljning ännu</span>
 </div>
 
+<script src="{{ url_for('static', filename='js/species_info.js') }}"></script>
 <script src="{{ url_for('static', filename='js/display_one.js') }}"></script>
 </body>
 </html>

@@ -23,8 +23,12 @@ def get_application():
     import swish_qr
     from initial_admin import register_admin_command
     from migrations import migrate_database
+    from species_catalog import initialize_catalog
 
     migrate_database(app)
+
+    with app.app_context():
+        initialize_catalog()
     register_admin_command(app)
 
     # Some extensions wrap routes registered by earlier extensions.

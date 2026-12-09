@@ -8,14 +8,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const displayCurrentPost = document.getElementById('display-current-post');
     let lastSubmittedPost = sessionStorage.getItem('auctionLastSubmittedPost') || '';
 
-    function setHtml(id, value) {
-        document.getElementById(id).innerHTML = value == null ? '' : value;
+    function setText(id, value) {
+        document.getElementById(id).textContent = value == null ? '' : value;
     }
 
     function clearPostDetails() {
+        renderSpeciesInfo('auction_species');
         ['scientific_name', 'min_price', 'plain_name', 'description', 'seller_name',
             'type', 'sold', 'checked_in', 'closed'].forEach(function (id) {
-            setHtml(id, '');
+            setText(id, '');
         });
     }
 
@@ -24,13 +25,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (postId === '') {
             clearPostDetails();
-            setHtml('error', '');
+            setText('error', '');
             priceInput.value = '';
             return;
         }
 
         try {
-            const response = await fetch('json/' + encodeURIComponent(postId), {
+            const response = await fetch('json/' + encodeURIComponent(postId) + '/announcer', {
                 headers: { 'Accept': 'application/json' }
             });
 
@@ -39,34 +40,38 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const data = await response.json();
-
-            if (Object.prototype.hasOwnProperty.call(data, 'error')) {
-                clearPostDetails();
-                setHtml('error', 'POSTEN FINNS INTE I DATABASEN');
+            if (postIdInput.value.trim() !== postId) {
                 return;
             }
 
-            setHtml('scientific_name', data.scientific_name);
-            setHtml('min_price', data.minimum_price);
-            setHtml('plain_name', data.plain_name);
-            setHtml('description', data.description);
-            setHtml('seller_name', data.name);
-            setHtml('type', data.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
-            setHtml('checked_in', data.is_checked_in !== 'yes' ? 'Ej incheckad post' : '');
-            setHtml('closed', data.is_closed === 'yes' ? 'Säljaren är stängd' : '');
+            if (Object.prototype.hasOwnProperty.call(data, 'error')) {
+                clearPostDetails();
+                setText('error', 'POSTEN FINNS INTE I DATABASEN');
+                return;
+            }
+
+            setText('scientific_name', data.scientific_name);
+            setText('min_price', data.minimum_price);
+            setText('plain_name', data.plain_name);
+            setText('description', data.description);
+            renderSpeciesInfo('auction_species', data.species, true);
+            setText('seller_name', data.name);
+            setText('type', data.type !== 'auction' ? 'Ej registrerad som auktionsgods' : '');
+            setText('checked_in', data.is_checked_in !== 'yes' ? 'Ej incheckad post' : '');
+            setText('closed', data.is_closed === 'yes' ? 'Säljaren är stängd' : '');
 
             if (data.sold_on !== null && data.sold_on !== 'unsold') {
-                setHtml('sold', 'Redan sålt');
+                setText('sold', 'Redan sålt');
                 priceInput.value = data.sold_price;
             } else {
-                setHtml('sold', '');
+                setText('sold', '');
                 priceInput.value = '';
             }
 
-            setHtml('error', '');
+            setText('error', '');
         } catch (error) {
             clearPostDetails();
-            setHtml('error', 'INGET POST ID GAVS');
+            setText('error', 'INGET POST ID GAVS');
             console.error('Postuppslag misslyckades:', error);
         }
     }
@@ -121,11 +126,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const isNumeric = price !== '' && Number.isFinite(Number(price));
 
         if (isNumeric) {
-            setHtml('error', '');
+            setText('error', '');
             return;
         }
 
-        setHtml('error', 'Pris måste ges');
+        setText('error', 'Pris måste ges');
         event.preventDefault();
     });
 

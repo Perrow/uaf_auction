@@ -49,6 +49,7 @@
                     <th data-sort="none">Ta bort</th>
                     <th data-sort="none">Försäljning</th>
                     <th data-sort="none">Meddelande</th>
+                    <th data-sort="none">Artkoppling</th>
                 {% endif %}
             </tr>
             </thead>
@@ -77,6 +78,7 @@
                             {% endif %}
                         </td>
                         <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('post_message', post_id=row[0]) }}">Meddela säljaren</a></td>
+                        <td>{% if row[6] == 'auction' %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('post_species', post_id=row[0]) }}">Artkoppling</a>{% endif %}</td>
                     {% endif %}
                 </tr>
             {% endfor %}
